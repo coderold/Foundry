@@ -123,6 +123,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
 app.MapAuthEndpoints();
 app.MapEnrollmentEndpoints();
 app.MapTimelineEndpoints();
+app.MapTaskEndpoints();
 
 app.Run();
 
