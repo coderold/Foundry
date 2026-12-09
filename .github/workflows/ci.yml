@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Domain unit tests ────────────────────────────────────────────────────────
+  # No external dependencies — fast, runs on every push.
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore Foundry.Api/Foundry.slnx
+
+      - name: Build
+        run: dotnet build Foundry.Api/Foundry.slnx --no-restore --configuration Release
+
+      - name: Run domain unit tests
+        run: >
+          dotnet test Foundry.Api/tests/Foundry.Domain.Tests
+          --no-build
+          --configuration Release
+          --logger "console;verbosity=normal"
+
+  # ── Integration tests ────────────────────────────────────────────────────────
+  # Uses Testcontainers to spin up a real PostgreSQL container.
+  # Docker is available on ubuntu-latest runners by default.
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore Foundry.Api/Foundry.slnx
+
+      - name: Build
+        run: dotnet build Foundry.Api/Foundry.slnx --no-restore --configuration Release
+
+      - name: Run integration tests
+        run: >
+          dotnet test Foundry.Api/tests/Foundry.Api.IntegrationTests
+          --no-build
+          --configuration Release
+          --logger "console;verbosity=normal"
