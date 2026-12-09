@@ -2,7 +2,9 @@ using Foundry.Api.Auth;
 using Foundry.Api.Endpoints;
 using Foundry.Application;
 using Foundry.Infrastructure;
+using Foundry.Infrastructure.Jobs;
 using Foundry.Infrastructure.Persistence;
+using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -115,6 +117,19 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// ── Hangfire dashboard (dev only) ─────────────────────────────────────────────
+if (app.Environment.IsDevelopment())
+{
+    app.UseHangfireDashboard("/hangfire");
+}
+
+// ── Schedule recurring jobs ───────────────────────────────────────────────────
+RecurringJob.AddOrUpdate<NightlyStreakJob>(
+    recurringJobId: "nightly-streak-recalculation",
+    methodCall: job => job.RunAsync(),
+    cronExpression: "0 1 * * *",   // 01:00 UTC daily — after most timezones' midnight
+    options: new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+
 // ── Endpoints ─────────────────────────────────────────────────────────────────
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
    .WithName("Health")
@@ -124,6 +139,7 @@ app.MapAuthEndpoints();
 app.MapEnrollmentEndpoints();
 app.MapTimelineEndpoints();
 app.MapTaskEndpoints();
+app.MapStreakEndpoints();
 
 app.Run();
 

@@ -1,5 +1,8 @@
 using Foundry.Application.Common;
+using Foundry.Infrastructure.Jobs;
 using Foundry.Infrastructure.Persistence;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +23,18 @@ public static class DependencyInjection
 
         // Expose AppDbContext as IAppDbContext for Application handlers.
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+        // Hangfire — uses the same Postgres database.
+        services.AddHangfire(config => config
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(opts => opts.UseNpgsqlConnection(connectionString)));
+
+        services.AddHangfireServer();
+
+        // Register the job so it can be resolved by Hangfire's DI activator.
+        services.AddScoped<NightlyStreakJob>();
 
         return services;
     }
