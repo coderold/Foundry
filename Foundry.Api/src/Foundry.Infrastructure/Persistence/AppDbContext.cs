@@ -1,10 +1,11 @@
+using Foundry.Application.Common;
 using Foundry.Domain.Entities;
 using Foundry.Infrastructure.Persistence.EntityConfigurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Foundry.Infrastructure.Persistence;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IAppDbContext
 {
     // Curriculum hierarchy
     public DbSet<Curriculum> Curricula => Set<Curriculum>();
