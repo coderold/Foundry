@@ -69,9 +69,8 @@ Complete at least one task per day to keep your streak alive. You have **3 lives
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Docker](https://www.docker.com/)
-- A [GitHub OAuth App](https://github.com/settings/applications/new) with callback URL `http://localhost:5000/api/auth/callback`
+- [Docker](https://www.docker.com/) and Docker Compose
+- A [GitHub OAuth App](https://github.com/settings/applications/new) with callback URL `http://localhost:8080/api/auth/callback`
 
 ### 1. Clone
 
@@ -80,37 +79,46 @@ git clone https://github.com/coderold/Foundry.git
 cd Foundry
 ```
 
-### 2. Start PostgreSQL
+### 2. Configure
 
 ```bash
-docker run -d \
-  --name foundry-db \
-  -e POSTGRES_DB=foundry \
-  -e POSTGRES_USER=foundry \
-  -e POSTGRES_PASSWORD=foundry \
-  -p 5432:5432 \
-  postgres:16-alpine
+cp .env.example .env
+# Edit .env — set POSTGRES_PASSWORD, JWT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 ```
 
-### 3. Configure
+### 3. Run
 
 ```bash
-cd Foundry.Api/src/Foundry.Api
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=foundry;Username=foundry;Password=foundry"
-dotnet user-secrets set "Jwt:Secret" "$(openssl rand -hex 32)"
-dotnet user-secrets set "GitHub:ClientId" "<your-oauth-app-client-id>"
-dotnet user-secrets set "GitHub:ClientSecret" "<your-oauth-app-client-secret>"
-```
-
-### 4. Run
-
-```bash
-dotnet run --project Foundry.Api/src/Foundry.Api
-# API:     http://localhost:5000
-# Swagger: http://localhost:5000/swagger
+docker compose up --build
+# API:              http://localhost:8080
+# Swagger:          http://localhost:8080/swagger
+# Hangfire:         http://localhost:8080/hangfire  (not shown in production)
 ```
 
 Migrations run automatically on startup.
+
+### Running without Docker
+
+If you prefer to run the API directly with the .NET SDK:
+
+```bash
+# Start Postgres
+docker run -d --name foundry-db \
+  -e POSTGRES_DB=foundry -e POSTGRES_USER=foundry -e POSTGRES_PASSWORD=foundry \
+  -p 5432:5432 postgres:16-alpine
+
+# Configure secrets
+cd Foundry.Api/src/Foundry.Api
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=foundry;Username=foundry;Password=foundry"
+dotnet user-secrets set "Jwt:Secret" "$(openssl rand -hex 32)"
+dotnet user-secrets set "GitHub:ClientId" "<your-client-id>"
+dotnet user-secrets set "GitHub:ClientSecret" "<your-client-secret>"
+
+# Run
+dotnet run
+# API:     http://localhost:5206
+# Swagger: http://localhost:5206/swagger
+```
 
 ---
 
@@ -139,7 +147,6 @@ dotnet ef migrations add <MigrationName> \
   --startup-project Foundry.Api/src/Foundry.Api \
   --output-dir Persistence/Migrations
 ```
-
 ---
 
 ## Deployment
