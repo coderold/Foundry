@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/.git/
+**/*.md
+**/*.env
+
+# Exclude test source (the .csproj files are still copied explicitly in the Dockerfile)
+tests/*/bin/
+tests/*/obj/
+tests/**/*.cs
