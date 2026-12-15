@@ -23,7 +23,8 @@ public static class AuthEndpoints
         app.MapGet("/api/auth/callback", async (
             HttpContext httpContext,
             ISender sender,
-            JwtService jwtService) =>
+            JwtService jwtService,
+            string? redirect_uri) =>
         {
             var result = await httpContext.AuthenticateAsync("GitHub");
 
@@ -46,18 +47,24 @@ public static class AuthEndpoints
                 ?? username;
 
             var email = principal.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
-
-            // Default to UTC — the extension can send the user's real timezone later.
             var timeZoneId = "UTC";
 
             var command = new AuthenticateGitHubUserCommand(
                 gitHubId, username, displayName, email, timeZoneId);
 
             var authResult = await sender.Send(command);
-
             var jwt = jwtService.GenerateToken(authResult.UserId, authResult.GitHubUsername);
 
-            // Return the token as JSON — the extension stores it in SecretStorage.
+            // If the extension provided a redirect_uri, send the token there.
+            if (!string.IsNullOrEmpty(redirect_uri) &&
+                Uri.TryCreate(redirect_uri, UriKind.Absolute, out var redirectUri) &&
+                redirectUri.IsLoopback)
+            {
+                var callbackUrl = $"{redirect_uri}?token={Uri.EscapeDataString(jwt)}&userId={authResult.UserId}&username={Uri.EscapeDataString(authResult.GitHubUsername)}&displayName={Uri.EscapeDataString(authResult.DisplayName)}";
+                return Results.Redirect(callbackUrl);
+            }
+
+            // Browser fallback — return JSON.
             return Results.Ok(new
             {
                 token = jwt,

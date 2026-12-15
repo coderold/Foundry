@@ -1,0 +1,83 @@
+{
+  "name": "foundry",
+  "displayName": "Foundry",
+  "description": "Learn full-stack .NET development by building a real project, one task at a time.",
+  "version": "0.1.0",
+  "publisher": "coderold",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Education"],
+  "keywords": ["dotnet", "csharp", "learning", "tutorial"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./dist/extension.js",
+  "icon": "assets/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/coderold/Foundry"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "foundry.signIn",
+        "title": "Foundry: Sign In with GitHub"
+      },
+      {
+        "command": "foundry.signOut",
+        "title": "Foundry: Sign Out"
+      },
+      {
+        "command": "foundry.openPanel",
+        "title": "Foundry: Open Panel"
+      },
+      {
+        "command": "foundry.submitTask",
+        "title": "Foundry: Submit Current Task"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "foundry",
+          "title": "Foundry",
+          "icon": "assets/icon-mono.svg"
+        }
+      ]
+    },
+    "views": {
+      "foundry": [
+        {
+          "type": "webview",
+          "id": "foundry.panel",
+          "name": "Foundry"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Foundry",
+      "properties": {
+        "foundry.apiUrl": {
+          "type": "string",
+          "default": "https://foundry-api-coderold.azurewebsites.net",
+          "description": "Foundry API base URL."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --minify",
+    "dev": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap --watch",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.5.0"
+  },
+  "dependencies": {
+    "simple-git": "^3.27.0"
+  }
+}
