@@ -153,6 +153,31 @@ dotnet ef migrations add <MigrationName> \
 
 The API runs on **Azure App Service** with **Azure Database for PostgreSQL**, covered by [Azure for Students](https://azure.microsoft.com/en-us/free/students/).
 
+### One-time setup
+
+```bash
+# Set required env vars, then run:
+export DB_ADMIN_PASSWORD="<strong-password>"
+export JWT_SECRET="$(openssl rand -hex 32)"
+export GITHUB_CLIENT_ID="<your-oauth-app-client-id>"
+export GITHUB_CLIENT_SECRET="<your-oauth-app-client-secret>"
+export GITHUB_REPO="coderold/Foundry"
+
+bash infra/azure-setup.sh
+```
+
+The script creates:
+- Azure resource group
+- PostgreSQL Flexible Server (Burstable B1ms)
+- App Service plan (B1 Linux) + Web App configured to pull from GHCR
+- A service principal with a federated OIDC credential for GitHub Actions (no stored client secret)
+
+At the end it prints the three secrets and one variable to add to your GitHub repo.
+
+### Automatic deploys
+
+After the one-time setup, every push to `main` that passes CI automatically deploys to Azure via the `deploy.yml` workflow. No manual steps needed.
+
 ---
 
 ## License
