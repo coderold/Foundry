@@ -14,9 +14,9 @@ set -euo pipefail
 
 # ── Config — edit these before running ───────────────────────────────────────
 RESOURCE_GROUP="foundry-rg"
-LOCATION="eastus"
-APP_NAME="foundry-api"               # Must be globally unique on azurewebsites.net
-DB_SERVER_NAME="foundry-db-server"   # Must be globally unique
+LOCATION="japaneast"
+APP_NAME="foundry-api-coderold"         # Must be globally unique on azurewebsites.net
+DB_SERVER_NAME="foundry-db-coderold"   # Must be globally unique
 DB_NAME="foundry"
 DB_ADMIN_USER="foundryadmin"
 DB_ADMIN_PASSWORD="${DB_ADMIN_PASSWORD:?DB_ADMIN_PASSWORD env var is required}"
@@ -41,6 +41,7 @@ az postgres flexible-server create \
   --tier Burstable \
   --storage-size 32 \
   --version 16 \
+  --public-access none \
   --yes
 
 az postgres flexible-server db create \
