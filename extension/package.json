@@ -3,13 +3,22 @@
   "displayName": "Foundry",
   "description": "Learn full-stack .NET development by building a real project, one task at a time.",
   "version": "0.1.0",
-  "publisher": "coderold",
+  "publisher": "coderold67",
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["Education"],
-  "keywords": ["dotnet", "csharp", "learning", "tutorial"],
-  "activationEvents": ["onStartupFinished"],
+  "categories": [
+    "Education"
+  ],
+  "keywords": [
+    "dotnet",
+    "csharp",
+    "learning",
+    "tutorial"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "icon": "assets/icon.png",
   "repository": {
