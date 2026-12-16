@@ -277,7 +277,7 @@ function generateHtml(state: RenderState): string {
       ${streakHtml}
       <h2>.NET Full-Stack</h2>
       <p>Eight modules covering C#, ASP.NET Core, EF Core, Docker, Git, and Azure.</p>
-      <button onclick="vscode.postMessage({command:'enroll',curriculumId:'__CURRICULUM_ID__'})">Start Learning</button>
+      <button onclick="vscode.postMessage({command:'enroll',curriculumId:'a1b2c3d4-e5f6-7890-abcd-ef1234567890'})">Start Learning</button>
     </body></html>`;
   }
 

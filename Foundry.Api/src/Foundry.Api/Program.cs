@@ -4,8 +4,7 @@ using Foundry.Application;
 using Foundry.Infrastructure;
 using Foundry.Infrastructure.Jobs;
 using Foundry.Infrastructure.Persistence;
-using Hangfire;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Hangfire;using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -103,7 +102,9 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var seederLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
     await db.Database.MigrateAsync();
+    await CurriculumSeeder.SeedAsync(db, seederLogger);
 }
 
 // ── Middleware ────────────────────────────────────────────────────────────────
