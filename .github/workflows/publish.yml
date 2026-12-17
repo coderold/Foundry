@@ -31,7 +31,7 @@ jobs:
         working-directory: extension
 
       - name: Publish to Marketplace
-        run: npx vsce publish --skip-duplicate
+        run: npx vsce publish --skip-duplicate --oidc
         working-directory: extension
         env:
           VSCE_PUBLISHER: coderold67
