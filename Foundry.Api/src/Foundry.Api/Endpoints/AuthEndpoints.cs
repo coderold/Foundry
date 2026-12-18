@@ -18,13 +18,17 @@ public static class AuthEndpoints
             var clientId = config["GitHub:ClientId"]
                 ?? throw new InvalidOperationException("GitHub:ClientId is required.");
 
-            var state = Convert.ToBase64String(Guid.NewGuid().ToByteArray())
+            // Encode the extension's local callback URI in the state parameter.
+            // This survives the GitHub round-trip without touching the redirect_uri.
+            var statePayload = string.IsNullOrEmpty(redirect_uri)
+                ? Guid.NewGuid().ToString("N")
+                : $"{Guid.NewGuid():N}|{redirect_uri}";
+
+            var state = Convert.ToBase64String(
+                System.Text.Encoding.UTF8.GetBytes(statePayload))
                 .Replace("+", "-").Replace("/", "_").Replace("=", "");
 
             var callbackUrl = "https://foundry-api-coderold.azurewebsites.net/api/auth/callback";
-
-            if (!string.IsNullOrEmpty(redirect_uri))
-                callbackUrl += $"?extension_uri={Uri.EscapeDataString(redirect_uri)}";
 
             var githubUrl =
                 $"https://github.com/login/oauth/authorize" +
@@ -47,10 +51,25 @@ public static class AuthEndpoints
             IConfiguration config,
             IHttpClientFactory httpClientFactory,
             string? code,
-            string? extension_uri) =>
+            string? state) =>
         {
             if (string.IsNullOrEmpty(code))
                 return Results.BadRequest(new { error = "Missing code parameter." });
+
+            // Decode extension URI from state.
+            string? extensionUri = null;
+            if (!string.IsNullOrEmpty(state))
+            {
+                try
+                {
+                    var padding = (4 - state.Length % 4) % 4;
+                    var base64 = state.Replace("-", "+").Replace("_", "/") + new string('=', padding);
+                    var decoded = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(base64));
+                    var parts = decoded.Split('|', 2);
+                    if (parts.Length == 2) extensionUri = parts[1];
+                }
+                catch { /* invalid state — continue without extension URI */ }
+            }
 
             var clientId = config["GitHub:ClientId"]!;
             var clientSecret = config["GitHub:ClientSecret"]!;
@@ -113,12 +132,12 @@ public static class AuthEndpoints
             var jwt = jwtService.GenerateToken(authResult.UserId, authResult.GitHubUsername);
 
             // Redirect back to extension if a local callback URI was provided.
-            if (!string.IsNullOrEmpty(extension_uri) &&
-                Uri.TryCreate(extension_uri, UriKind.Absolute, out var extUri) &&
+            if (!string.IsNullOrEmpty(extensionUri) &&
+                Uri.TryCreate(extensionUri, UriKind.Absolute, out var extUri) &&
                 extUri.IsLoopback)
             {
                 var callbackUrl =
-                    $"{extension_uri}" +
+                    $"{extensionUri}" +
                     $"?token={Uri.EscapeDataString(jwt)}" +
                     $"&userId={authResult.UserId}" +
                     $"&username={Uri.EscapeDataString(authResult.GitHubUsername)}" +
