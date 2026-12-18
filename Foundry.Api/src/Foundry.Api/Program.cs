@@ -5,6 +5,7 @@ using Foundry.Infrastructure;
 using Foundry.Infrastructure.Jobs;
 using Foundry.Infrastructure.Persistence;
 using Hangfire;
+using Hangfire.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -112,12 +113,6 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-RecurringJob.AddOrUpdate<NightlyStreakJob>(
-    recurringJobId: "nightly-streak-recalculation",
-    methodCall: job => job.RunAsync(),
-    cronExpression: "0 1 * * *",
-    options: new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
-
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
    .WithName("Health")
    .WithTags("Health");
@@ -127,6 +122,16 @@ app.MapEnrollmentEndpoints();
 app.MapTimelineEndpoints();
 app.MapTaskEndpoints();
 app.MapStreakEndpoints();
+
+using (var scope = app.Services.CreateScope())
+{
+    var recurringJobManager = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
+    recurringJobManager.AddOrUpdate<NightlyStreakJob>(
+        recurringJobId: "nightly-streak-recalculation",
+        methodCall: job => job.RunAsync(),
+        cronExpression: "0 1 * * *",
+        options: new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+}
 
 app.Run();
 
