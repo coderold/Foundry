@@ -15,6 +15,15 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Trust the X-Forwarded-Proto header from Azure App Service's load balancer
+// so ASP.NET Core knows the original request was HTTPS.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection(JwtOptions.Section));
 
@@ -57,13 +66,6 @@ builder.Services
             ?? throw new InvalidOperationException("GitHub:ClientSecret is required.");
         options.CallbackPath = "/api/auth/callback";
         options.Scope.Add("user:email");
-        // Force https so the redirect_uri sent to GitHub matches the registered callback.
-        options.Events.OnRedirectToAuthorizationEndpoint = ctx =>
-        {
-            var redirectUri = ctx.RedirectUri.Replace("http://", "https://");
-            ctx.Response.Redirect(redirectUri);
-            return Task.CompletedTask;
-        };
     });
 
 builder.Services.AddAuthorization();
@@ -122,6 +124,7 @@ if (app.Environment.IsDevelopment())
     app.UseHangfireDashboard("/hangfire");
 }
 
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
