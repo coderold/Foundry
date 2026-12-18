@@ -8,6 +8,7 @@ using Hangfire;
 using Hangfire.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -27,10 +28,10 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection(JwtOptions.Section));
 
-// Store Data Protection keys in memory — the OAuth state cookie is short-lived
-// so losing keys on container restart just means users re-authenticate.
+// Store Data Protection keys in PostgreSQL so they survive container restarts.
+// This is required for the OAuth state cookie to work across deploys.
 builder.Services.AddDataProtection()
-    .UseEphemeralDataProtectionProvider();
+    .PersistKeysToDbContext<AppDbContext>();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
