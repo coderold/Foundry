@@ -7,8 +7,6 @@ using Foundry.Infrastructure.Persistence;
 using Hangfire;
 using Hangfire.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -16,34 +14,15 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Trust the X-Forwarded-Proto header from Azure App Service's load balancer
-// so ASP.NET Core knows the original request was HTTPS.
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
-    options.KnownNetworks.Clear();
-    options.KnownProxies.Clear();
-});
-
 builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection(JwtOptions.Section));
 
-// Store Data Protection keys in PostgreSQL so they survive container restarts.
-// This is required for the OAuth state cookie to work across deploys.
-builder.Services.AddDataProtection()
-    .PersistKeysToDbContext<AppDbContext>();
-
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHttpClient();
 
 builder.Services
-    .AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultSignInScheme = "ExternalCookie";
-    })
-    .AddCookie("ExternalCookie")
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         var jwtSection = builder.Configuration.GetSection(JwtOptions.Section);
@@ -60,15 +39,6 @@ builder.Services
             ValidAudience = jwtSection["Audience"] ?? "foundry-extension",
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret))
         };
-    })
-    .AddGitHub(options =>
-    {
-        options.ClientId = builder.Configuration["GitHub:ClientId"]
-            ?? throw new InvalidOperationException("GitHub:ClientId is required.");
-        options.ClientSecret = builder.Configuration["GitHub:ClientSecret"]
-            ?? throw new InvalidOperationException("GitHub:ClientSecret is required.");
-        options.CallbackPath = "/api/auth/callback";
-        options.Scope.Add("user:email");
     });
 
 builder.Services.AddAuthorization();
@@ -127,7 +97,6 @@ if (app.Environment.IsDevelopment())
     app.UseHangfireDashboard("/hangfire");
 }
 
-app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
