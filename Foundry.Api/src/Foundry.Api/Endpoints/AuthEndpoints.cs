@@ -35,7 +35,7 @@ public static class AuthEndpoints
             ISender sender,
             JwtService jwtService) =>
         {
-            var result = await httpContext.AuthenticateAsync("GitHub");
+            var result = await httpContext.AuthenticateAsync("ExternalCookie");
 
             if (!result.Succeeded || result.Principal is null)
                 return Results.Unauthorized();

@@ -40,7 +40,9 @@ builder.Services
     {
         options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
         options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultSignInScheme = "ExternalCookie";
     })
+    .AddCookie("ExternalCookie")
     .AddJwtBearer(options =>
     {
         var jwtSection = builder.Configuration.GetSection(JwtOptions.Section);
