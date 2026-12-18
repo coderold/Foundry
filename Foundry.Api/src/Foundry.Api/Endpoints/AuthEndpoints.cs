@@ -10,21 +10,30 @@ public static class AuthEndpoints
 {
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        // Kick off GitHub OAuth — redirects the browser to GitHub.
-        app.MapGet("/api/auth/github", () =>
-            Results.Challenge(
-                new AuthenticationProperties { RedirectUri = "/api/auth/callback" },
-                ["GitHub"]))
-            .WithName("GitHubLogin")
-            .WithTags("Auth")
-            .WithSummary("Redirect to GitHub OAuth");
+        app.MapGet("/api/auth/github", (string? redirect_uri) =>
+        {
+            var props = new AuthenticationProperties
+            {
+                RedirectUri = "/api/auth/callback"
+            };
 
-        // GitHub redirects back here after the user authorises the app.
+            if (!string.IsNullOrEmpty(redirect_uri) &&
+                Uri.TryCreate(redirect_uri, UriKind.Absolute, out var uri) &&
+                uri.IsLoopback)
+            {
+                props.Items["extension_redirect_uri"] = redirect_uri;
+            }
+
+            return Results.Challenge(props, ["GitHub"]);
+        })
+        .WithName("GitHubLogin")
+        .WithTags("Auth")
+        .WithSummary("Redirect to GitHub OAuth");
+
         app.MapGet("/api/auth/callback", async (
             HttpContext httpContext,
             ISender sender,
-            JwtService jwtService,
-            string? redirect_uri) =>
+            JwtService jwtService) =>
         {
             var result = await httpContext.AuthenticateAsync("GitHub");
 
@@ -43,28 +52,30 @@ public static class AuthEndpoints
                 ?? principal.FindFirstValue("urn:github:login")
                 ?? "unknown";
 
-            var displayName = principal.FindFirstValue("urn:github:name")
-                ?? username;
-
+            var displayName = principal.FindFirstValue("urn:github:name") ?? username;
             var email = principal.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
-            var timeZoneId = "UTC";
 
             var command = new AuthenticateGitHubUserCommand(
-                gitHubId, username, displayName, email, timeZoneId);
+                gitHubId, username, displayName, email, "UTC");
 
             var authResult = await sender.Send(command);
             var jwt = jwtService.GenerateToken(authResult.UserId, authResult.GitHubUsername);
 
-            // If the extension provided a redirect_uri, send the token there.
-            if (!string.IsNullOrEmpty(redirect_uri) &&
-                Uri.TryCreate(redirect_uri, UriKind.Absolute, out var redirectUri) &&
-                redirectUri.IsLoopback)
+            string? extensionUri = null;
+            result.Properties?.Items.TryGetValue("extension_redirect_uri", out extensionUri);
+
+            if (!string.IsNullOrEmpty(extensionUri))
             {
-                var callbackUrl = $"{redirect_uri}?token={Uri.EscapeDataString(jwt)}&userId={authResult.UserId}&username={Uri.EscapeDataString(authResult.GitHubUsername)}&displayName={Uri.EscapeDataString(authResult.DisplayName)}";
+                var callbackUrl =
+                    $"{extensionUri}" +
+                    $"?token={Uri.EscapeDataString(jwt)}" +
+                    $"&userId={authResult.UserId}" +
+                    $"&username={Uri.EscapeDataString(authResult.GitHubUsername)}" +
+                    $"&displayName={Uri.EscapeDataString(authResult.DisplayName)}";
+
                 return Results.Redirect(callbackUrl);
             }
 
-            // Browser fallback — return JSON.
             return Results.Ok(new
             {
                 token = jwt,
