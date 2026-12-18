@@ -7,6 +7,7 @@ using Foundry.Infrastructure.Persistence;
 using Hangfire;
 using Hangfire.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -16,6 +17,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection(JwtOptions.Section));
+
+// Store Data Protection keys in memory — the OAuth state cookie is short-lived
+// so losing keys on container restart just means users re-authenticate.
+builder.Services.AddDataProtection()
+    .UseEphemeralDataProtectionProvider();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
