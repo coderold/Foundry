@@ -1,6 +1,6 @@
 {
-  "name": "foundry",
-  "displayName": "Foundry",
+  "name": "dotnet-foundry",
+  "displayName": ".NET Foundry",
   "description": "Learn full-stack .NET development by building a real project, one task at a time.",
   "version": "0.1.0",
   "publisher": "coderold67",
@@ -29,26 +29,26 @@
     "commands": [
       {
         "command": "foundry.signIn",
-        "title": "Foundry: Sign In with GitHub"
+        "title": ".NET Foundry: Sign In with GitHub"
       },
       {
         "command": "foundry.signOut",
-        "title": "Foundry: Sign Out"
+        "title": ".NET Foundry: Sign Out"
       },
       {
         "command": "foundry.openPanel",
-        "title": "Foundry: Open Panel"
+        "title": ".NET Foundry: Open Panel"
       },
       {
         "command": "foundry.submitTask",
-        "title": "Foundry: Submit Current Task"
+        "title": ".NET Foundry: Submit Current Task"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
           "id": "foundry",
-          "title": "Foundry",
+          "title": ".NET Foundry",
           "icon": "assets/icon-mono.svg"
         }
       ]
@@ -58,17 +58,17 @@
         {
           "type": "webview",
           "id": "foundry.panel",
-          "name": "Foundry"
+          "name": ".NET Foundry"
         }
       ]
     },
     "configuration": {
-      "title": "Foundry",
+      "title": ".NET Foundry",
       "properties": {
         "foundry.apiUrl": {
           "type": "string",
           "default": "https://foundry-api-coderold.azurewebsites.net",
-          "description": "Foundry API base URL."
+          "description": ".NET Foundry API base URL."
         }
       }
     }
