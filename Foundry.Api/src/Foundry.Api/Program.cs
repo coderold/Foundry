@@ -4,7 +4,8 @@ using Foundry.Application;
 using Foundry.Infrastructure;
 using Foundry.Infrastructure.Jobs;
 using Foundry.Infrastructure.Persistence;
-using Hangfire;using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Hangfire;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -12,15 +13,12 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Options ──────────────────────────────────────────────────────────────────
 builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection(JwtOptions.Section));
 
-// ── Application + Infrastructure layers ──────────────────────────────────────
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// ── GitHub OAuth ──────────────────────────────────────────────────────────────
 builder.Services
     .AddAuthentication(options =>
     {
@@ -55,11 +53,8 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
-
-// ── JWT service ───────────────────────────────────────────────────────────────
 builder.Services.AddSingleton<JwtService>();
 
-// ── Swagger ───────────────────────────────────────────────────────────────────
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -98,7 +93,6 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-// ── Auto-migrate on startup ───────────────────────────────────────────────────
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -107,31 +101,23 @@ using (var scope = app.Services.CreateScope())
     await CurriculumSeeder.SeedAsync(db, seederLogger);
 }
 
-// ── Middleware ────────────────────────────────────────────────────────────────
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+    app.UseHangfireDashboard("/hangfire");
 }
 
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// ── Hangfire dashboard (dev only) ─────────────────────────────────────────────
-if (app.Environment.IsDevelopment())
-{
-    app.UseHangfireDashboard("/hangfire");
-}
-
-// ── Schedule recurring jobs ───────────────────────────────────────────────────
 RecurringJob.AddOrUpdate<NightlyStreakJob>(
     recurringJobId: "nightly-streak-recalculation",
     methodCall: job => job.RunAsync(),
-    cronExpression: "0 1 * * *",   // 01:00 UTC daily — after most timezones' midnight
+    cronExpression: "0 1 * * *",
     options: new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
 
-// ── Endpoints ─────────────────────────────────────────────────────────────────
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
    .WithName("Health")
    .WithTags("Health");

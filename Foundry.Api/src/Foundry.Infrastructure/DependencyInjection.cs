@@ -21,10 +21,8 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString));
 
-        // Expose AppDbContext as IAppDbContext for Application handlers.
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
-        // Hangfire — uses the same Postgres database.
         services.AddHangfire(config => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
@@ -32,8 +30,6 @@ public static class DependencyInjection
             .UsePostgreSqlStorage(opts => opts.UseNpgsqlConnection(connectionString)));
 
         services.AddHangfireServer();
-
-        // Register the job so it can be resolved by Hangfire's DI activator.
         services.AddScoped<NightlyStreakJob>();
 
         return services;

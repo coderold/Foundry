@@ -6,11 +6,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Foundry.Infrastructure.Jobs;
 
-/// <summary>
-/// Nightly Hangfire job that calls ApplyMissedDay on every user's streak.
-/// Runs once per day, shortly after midnight UTC.
-/// Each user is processed individually so one failure doesn't block others.
-/// </summary>
 public sealed class NightlyStreakJob(
     AppDbContext db,
     ISender sender,
@@ -19,14 +14,7 @@ public sealed class NightlyStreakJob(
     public async Task RunAsync()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-
-        var userIds = await db.Users
-            .Select(u => u.Id)
-            .ToListAsync();
-
-        logger.LogInformation(
-            "NightlyStreakJob: processing {Count} users for {Date}", userIds.Count, today);
-
+        var userIds = await db.Users.Select(u => u.Id).ToListAsync();
         var failed = 0;
 
         foreach (var userId in userIds)
@@ -38,13 +26,12 @@ public sealed class NightlyStreakJob(
             catch (Exception ex)
             {
                 failed++;
-                logger.LogError(ex,
-                    "NightlyStreakJob: failed to recalculate streak for user {UserId}", userId);
+                logger.LogError(ex, "Failed to recalculate streak for user {UserId}", userId);
             }
         }
 
         logger.LogInformation(
-            "NightlyStreakJob: done. {Success}/{Total} succeeded.",
+            "Nightly streak job complete: {Success}/{Total} succeeded.",
             userIds.Count - failed, userIds.Count);
     }
 }

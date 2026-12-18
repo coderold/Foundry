@@ -3,10 +3,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Foundry.Application.Common;
 
-/// <summary>
-/// Abstraction over AppDbContext consumed by Application handlers.
-/// Keeps the Application layer free of an EF Core reference.
-/// </summary>
 public interface IAppDbContext
 {
     DbSet<Curriculum> Curricula { get; }
