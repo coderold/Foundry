@@ -84,7 +84,7 @@ public sealed class MigrationTests : IAsyncLifetime
         var user = User.Create(22222, "testuser2", "Test User 2", "test2@example.com", "UTC");
         var curriculum = Curriculum.Create("Curriculum 2", "Another test", "1.0");
         var module = Module.Create(curriculum.Id, "Module 1", order: 1);
-        var day = Day.Create(module.Id, "Day 1", "Summary", order: 1);
+        var day = Day.Create(module.Id, "Day 1", "Summary", "", order: 1);
         var task = LearningTask.Create(
             day.Id, "Task 1", "Instructions", order: 1,
             "feat(domain): add entity", @"^feat\(", "feat = new feature");
@@ -138,7 +138,7 @@ public sealed class MigrationTests : IAsyncLifetime
     {
         var curriculum = Curriculum.Create("Curriculum 3", "Test", "1.0");
         var module = Module.Create(curriculum.Id, "Module 1", order: 1);
-        var day = Day.Create(module.Id, "Day 1", "Summary", order: 1);
+        var day = Day.Create(module.Id, "Day 1", "Summary", "", order: 1);
         var task = LearningTask.Create(
             day.Id, "Task 1", "Instructions", order: 1,
             "feat(domain): add entity", @"^feat\(", "feat = new feature");

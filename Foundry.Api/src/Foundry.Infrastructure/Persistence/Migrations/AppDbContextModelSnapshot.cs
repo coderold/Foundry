@@ -87,6 +87,10 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Concept")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<Guid>("ModuleId")
                         .HasColumnType("uuid");
 

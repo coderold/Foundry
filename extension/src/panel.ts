@@ -1,70 +1,83 @@
 import * as vscode from "vscode";
+import * as path from "path";
+import * as fs from "fs";
 import { AuthService, AuthUser } from "./auth";
 import { getTimeline, getStreak, enroll, completeTask, TimelineResult } from "./api";
 import { runVerification, watchForCommit } from "./verification";
 
 export class FoundryPanel {
-  public static current: FoundryPanel | undefined;
-  private readonly panel: vscode.WebviewView;
+  private readonly view: vscode.WebviewView;
   private disposables: vscode.Disposable[] = [];
   private timeline: TimelineResult | undefined;
   private enrollmentId: string | undefined;
 
   constructor(
-    private readonly view: vscode.WebviewView,
+    view: vscode.WebviewView,
     private readonly auth: AuthService,
     private readonly context: vscode.ExtensionContext
   ) {
-    this.panel = view;
-    this.panel.webview.options = { enableScripts: true };
-    this.panel.webview.onDidReceiveMessage(
+    this.view = view;
+    this.view.webview.options = { enableScripts: true };
+    this.view.webview.html = this.getHtml();
+
+    this.view.webview.onDidReceiveMessage(
       (msg) => this.handleMessage(msg),
       undefined,
       this.disposables
     );
 
-    // Watch for new commits and auto-prompt submission.
+    // Watch for new commits
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (workspaceRoot) {
       const watcher = watchForCommit(workspaceRoot, (sha, message) => {
-        this.panel.webview.postMessage({ type: "newCommit", sha, message });
+        this.post({ type: "newCommit", sha, message });
       });
       this.disposables.push(watcher);
     }
+  }
 
-    this.refresh();
+  private post(msg: unknown) {
+    this.view.webview.postMessage(msg);
   }
 
   async refresh() {
     const user = await this.auth.getUser();
     if (!user) {
-      this.render({ type: "signedOut" });
+      this.post({ type: "signedOut" });
       return;
     }
 
     try {
       const streak = await getStreak(user.token);
-      // Try to load timeline if we have an enrolled curriculum.
       const curriculumId = this.context.globalState.get<string>("foundry.curriculumId");
+
       if (curriculumId) {
         try {
           this.timeline = await getTimeline(user.token, curriculumId);
           this.enrollmentId = this.timeline.enrollmentId;
-          this.render({ type: "timeline", user, streak, timeline: this.timeline });
+          this.post({
+            type: "timeline",
+            username: user.username,
+            streak,
+            timeline: this.timeline,
+          });
           return;
         } catch {
-          // Not enrolled yet or curriculum not found.
           this.context.globalState.update("foundry.curriculumId", undefined);
         }
       }
-      this.render({ type: "enroll", user, streak });
+
+      this.post({ type: "enroll", username: user.username, streak });
     } catch {
-      this.render({ type: "signedOut" });
+      this.post({ type: "signedOut" });
     }
   }
 
   private async handleMessage(msg: { command: string; [key: string]: unknown }) {
     switch (msg.command) {
+      case "ready":
+        await this.refresh();
+        break;
       case "signIn":
         await this.handleSignIn();
         break;
@@ -78,6 +91,9 @@ export class FoundryPanel {
       case "submitTask":
         await this.handleSubmitTask(msg.taskId as string);
         break;
+      case "copyToClipboard":
+        await vscode.env.clipboard.writeText(msg.text as string);
+        break;
       case "refresh":
         await this.refresh();
         break;
@@ -87,10 +103,8 @@ export class FoundryPanel {
   private async handleSignIn() {
     try {
       await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: "Signing in to Foundry..." },
-        async () => {
-          await this.auth.signIn();
-        }
+        { location: vscode.ProgressLocation.Notification, title: "Signing in to .NET Foundry..." },
+        () => this.auth.signIn()
       );
       await this.refresh();
     } catch (err: unknown) {
@@ -117,205 +131,155 @@ export class FoundryPanel {
 
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (!workspaceRoot) {
-      vscode.window.showErrorMessage("No workspace folder open.");
+      vscode.window.showErrorMessage("Open a workspace folder first.");
       return;
     }
-
-    // Find the task's verification checks.
-    const task = this.timeline.modules
-      .flatMap((m) => m.days)
-      .flatMap((d) => d.tasks)
-      .find((t) => t.id === taskId);
-
-    if (!task) return;
 
     const user = await this.auth.getUser();
     if (!user) return;
 
-    await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: "Running checks..." },
-      async (progress) => {
-        try {
-          // Run local verification.
-          const { passed, failureMessage, payload } = await runVerification([], workspaceRoot);
+    try {
+      const { passed, failureMessage, payload } = await runVerification([], workspaceRoot);
 
-          if (!passed) {
-            vscode.window.showErrorMessage(`Check failed: ${failureMessage}`);
-            return;
-          }
-
-          progress.report({ message: "Submitting to Foundry..." });
-
-          const result = await completeTask(
-            user.token,
-            this.enrollmentId!,
-            taskId,
-            payload
-          );
-
-          if (!result.passed) {
-            this.panel.webview.postMessage({
-              type: "checkFailed",
-              message: result.failureMessage,
-            });
-            vscode.window.showWarningMessage(`Not quite: ${result.failureMessage}`);
-            return;
-          }
-
-          // Show suggested commit message.
-          if (result.suggestedCommitMessage) {
-            this.panel.webview.postMessage({
-              type: "taskComplete",
-              taskId,
-              suggestedCommitMessage: result.suggestedCommitMessage,
-              commitMessageExplanation: result.commitMessageExplanation,
-            });
-
-            const copy = "Copy commit message";
-            const action = await vscode.window.showInformationMessage(
-              `✅ Task complete! Suggested commit: ${result.suggestedCommitMessage}`,
-              copy
-            );
-            if (action === copy) {
-              await vscode.env.clipboard.writeText(result.suggestedCommitMessage);
-            }
-          }
-
-          await this.refresh();
-        } catch (err: unknown) {
-          vscode.window.showErrorMessage(`Submission failed: ${(err as Error).message}`);
-        }
+      if (!passed) {
+        this.post({ type: "checkFailed", message: failureMessage });
+        return;
       }
-    );
+
+      const result = await completeTask(
+        user.token,
+        this.enrollmentId,
+        taskId,
+        payload
+      );
+
+      if (!result.passed) {
+        this.post({ type: "checkFailed", message: result.failureMessage });
+        return;
+      }
+
+      this.post({
+        type: "taskComplete",
+        taskId,
+        suggestedCommitMessage: result.suggestedCommitMessage,
+        commitMessageExplanation: result.commitMessageExplanation,
+      });
+
+      // Refresh timeline in background after a short delay
+      setTimeout(async () => {
+        const streak = await getStreak(user.token).catch(() => null);
+        if (streak) this.post({ type: "streakUpdate", streak });
+        this.timeline = await getTimeline(
+          user.token,
+          this.context.globalState.get<string>("foundry.curriculumId")!
+        ).catch(() => this.timeline);
+      }, 1500);
+
+    } catch (err: unknown) {
+      this.post({ type: "checkFailed", message: (err as Error).message });
+    }
   }
 
-  private render(state: RenderState) {
-    this.panel.webview.html = generateHtml(state);
+  private getHtml(): string {
+    const webview = this.view.webview;
+
+    // In production the bundled webview.js is next to extension.js in dist/
+    const distPath = path.join(this.context.extensionPath, "dist", "webview.js");
+    let script = "";
+    try {
+      script = fs.readFileSync(distPath, "utf-8");
+    } catch {
+      script = "console.error('webview.js not found')";
+    }
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--vscode-font-family);
+    font-size: var(--vscode-font-size);
+    color: var(--vscode-foreground);
+    background: var(--vscode-sideBar-background);
+    overflow-x: hidden;
+  }
+  button { font-family: inherit; }
+  a { color: var(--vscode-textLink-foreground); }
+
+  /* Markdown concept styles */
+  .concept-content h1 { font-size: 14px; font-weight: 700; margin: 12px 0 8px; }
+  .concept-content h2 { font-size: 13px; font-weight: 600; margin: 10px 0 6px; }
+  .concept-content h3 { font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
+  .concept-content p { margin-bottom: 8px; }
+  .concept-content ul, .concept-content ol { padding-left: 18px; margin-bottom: 8px; }
+  .concept-content li { margin-bottom: 3px; }
+  .concept-content code {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 11px;
+    background: var(--vscode-editor-background);
+    border: 1px solid var(--vscode-panel-border);
+    border-radius: 3px;
+    padding: 1px 4px;
+  }
+  .concept-content pre {
+    background: var(--vscode-editor-background);
+    border: 1px solid var(--vscode-panel-border);
+    border-radius: 4px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    margin-bottom: 10px;
+    font-size: 11px;
+    font-family: var(--vscode-editor-font-family, monospace);
+    line-height: 1.6;
+  }
+  .concept-content pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: inherit;
+  }
+  .concept-content blockquote {
+    border-left: 3px solid var(--vscode-focusBorder);
+    padding-left: 10px;
+    margin: 8px 0;
+    opacity: 0.85;
+    font-style: italic;
+  }
+  .concept-content table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-bottom: 10px;
+    font-size: 11px;
+  }
+  .concept-content th, .concept-content td {
+    border: 1px solid var(--vscode-panel-border);
+    padding: 4px 8px;
+    text-align: left;
+  }
+  .concept-content th {
+    background: var(--vscode-editor-background);
+    font-weight: 600;
+  }
+  .concept-content hr {
+    border: none;
+    border-top: 1px solid var(--vscode-panel-border);
+    margin: 12px 0;
+  }
+  #root { min-height: 100vh; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>${script}</script>
+</body>
+</html>`;
   }
 
   dispose() {
     this.disposables.forEach((d) => d.dispose());
   }
-}
-
-type RenderState =
-  | { type: "signedOut" }
-  | { type: "enroll"; user: AuthUser; streak: import("./api").StreakDto }
-  | { type: "timeline"; user: AuthUser; streak: import("./api").StreakDto; timeline: TimelineResult };
-
-function generateHtml(state: RenderState): string {
-  const style = `
-    <style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-sideBar-background); padding: 12px; }
-      h2 { font-size: 1.1em; margin-bottom: 8px; }
-      p { opacity: 0.8; margin-bottom: 12px; line-height: 1.5; }
-      button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; padding: 6px 14px; border-radius: 3px; cursor: pointer; font-size: 0.9em; }
-      button:hover { background: var(--vscode-button-hoverBackground); }
-      button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
-      .streak { display: flex; gap: 12px; margin-bottom: 16px; padding: 10px; background: var(--vscode-editor-background); border-radius: 4px; }
-      .streak-stat { text-align: center; }
-      .streak-stat .value { font-size: 1.4em; font-weight: bold; }
-      .streak-stat .label { font-size: 0.75em; opacity: 0.6; }
-      .module { margin-bottom: 16px; }
-      .module-title { font-weight: bold; margin-bottom: 6px; font-size: 0.9em; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.05em; }
-      .day { padding: 8px; background: var(--vscode-editor-background); border-radius: 4px; margin-bottom: 6px; }
-      .day-title { font-weight: 600; margin-bottom: 2px; }
-      .day-summary { font-size: 0.85em; opacity: 0.7; margin-bottom: 6px; }
-      .day.complete .day-title::before { content: "✅ "; }
-      .day.locked { opacity: 0.4; }
-      .task { padding: 4px 8px; font-size: 0.85em; display: flex; align-items: center; gap: 8px; }
-      .task.complete::before { content: "✓"; color: var(--vscode-testing-iconPassed); }
-      .task.pending::before { content: "○"; opacity: 0.4; }
-      .submit-btn { margin-top: 6px; }
-      .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-      .user { font-size: 0.85em; opacity: 0.7; }
-      .lives { color: var(--vscode-testing-iconFailed); }
-    </style>
-  `;
-
-  const vscode_api = `<script>const vscode = acquireVsCodeApi();</script>`;
-
-  if (state.type === "signedOut") {
-    return `<!DOCTYPE html><html><head>${style}</head><body>${vscode_api}
-      <h2>Welcome to Foundry</h2>
-      <p>Learn full-stack .NET by building a real project, one task at a time.</p>
-      <button onclick="vscode.postMessage({command:'signIn'})">Sign in with GitHub</button>
-    </body></html>`;
-  }
-
-  const { user, streak } = state;
-
-  const streakHtml = `
-    <div class="streak">
-      <div class="streak-stat">
-        <div class="value">🔥 ${streak.currentStreak}</div>
-        <div class="label">Streak</div>
-      </div>
-      <div class="streak-stat">
-        <div class="value">${streak.longestStreak}</div>
-        <div class="label">Best</div>
-      </div>
-      <div class="streak-stat">
-        <div class="value lives">${"❤️".repeat(streak.livesRemaining)}${"🖤".repeat(3 - streak.livesRemaining)}</div>
-        <div class="label">Lives</div>
-      </div>
-    </div>
-  `;
-
-  const headerHtml = `
-    <div class="header">
-      <div class="user">@${user.username}</div>
-      <button class="secondary" onclick="vscode.postMessage({command:'signOut'})">Sign out</button>
-    </div>
-  `;
-
-  if (state.type === "enroll") {
-    // Hardcode the first curriculum ID — will be dynamic in Phase 9.
-    return `<!DOCTYPE html><html><head>${style}</head><body>${vscode_api}
-      ${headerHtml}
-      ${streakHtml}
-      <h2>.NET Full-Stack</h2>
-      <p>Eight modules covering C#, ASP.NET Core, EF Core, Docker, Git, and Azure.</p>
-      <button onclick="vscode.postMessage({command:'enroll',curriculumId:'a1b2c3d4-e5f6-7890-abcd-ef1234567890'})">Start Learning</button>
-    </body></html>`;
-  }
-
-  const { timeline } = state;
-
-  const modulesHtml = timeline.modules.map((mod) => {
-    const daysHtml = mod.days.map((day) => {
-      const isLocked = !day.isStarted && !day.isComplete &&
-        mod.days.filter(d => d.order < day.order).some(d => !d.isComplete);
-
-      const tasksHtml = day.tasks.map((task) => `
-        <div class="task ${task.isComplete ? "complete" : "pending"}">
-          <span>${task.title}</span>
-          ${!task.isComplete && !isLocked ? `<button class="submit-btn" onclick="vscode.postMessage({command:'submitTask',taskId:'${task.id}'})">Submit</button>` : ""}
-        </div>
-      `).join("");
-
-      return `
-        <div class="day ${day.isComplete ? "complete" : ""} ${isLocked ? "locked" : ""}">
-          <div class="day-title">Day ${day.order}: ${day.title}</div>
-          <div class="day-summary">${day.summary}</div>
-          ${tasksHtml}
-        </div>
-      `;
-    }).join("");
-
-    return `
-      <div class="module">
-        <div class="module-title">Module ${mod.order}: ${mod.title}</div>
-        ${daysHtml}
-      </div>
-    `;
-  }).join("");
-
-  return `<!DOCTYPE html><html><head>${style}</head><body>${vscode_api}
-    ${headerHtml}
-    ${streakHtml}
-    <h2>${timeline.curriculumTitle}</h2>
-    ${modulesHtml}
-  </body></html>`;
 }

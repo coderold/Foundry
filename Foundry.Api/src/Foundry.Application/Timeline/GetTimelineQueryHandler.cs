@@ -48,6 +48,7 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
                         d.Id,
                         d.Title,
                         d.Summary,
+                        d.Concept,
                         d.Order,
                         IsStarted: progressDayIds.Contains(d.Id),
                         IsComplete: d.IsComplete(completedTaskIds),

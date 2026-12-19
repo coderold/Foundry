@@ -25,6 +25,7 @@ public record TimelineDayDto(
     Guid Id,
     string Title,
     string Summary,
+    string Concept,
     int Order,
     bool IsStarted,
     bool IsComplete,

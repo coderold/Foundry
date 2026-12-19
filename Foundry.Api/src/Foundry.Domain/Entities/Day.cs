@@ -6,17 +6,23 @@ public sealed class Day
     public Guid ModuleId { get; private set; }
     public string Title { get; private set; }
     public string Summary { get; private set; }
+
+    /// <summary>
+    /// Markdown content shown to the learner before the task.
+    /// Covers the concept being taught and any commands to run.
+    /// </summary>
+    public string Concept { get; private set; }
+
     public int Order { get; private set; }
 
     private readonly List<LearningTask> _tasks = [];
     public IReadOnlyList<LearningTask> Tasks => _tasks.AsReadOnly();
 
-    // Navigation property for EF Core.
     public Module Module { get; private set; } = null!;
 
-    private Day() { Title = string.Empty; Summary = string.Empty; }
+    private Day() { Title = string.Empty; Summary = string.Empty; Concept = string.Empty; }
 
-    public static Day Create(Guid moduleId, string title, string summary, int order)
+    public static Day Create(Guid moduleId, string title, string summary, string concept, int order)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentException.ThrowIfNullOrWhiteSpace(summary);
@@ -28,14 +34,11 @@ public sealed class Day
             ModuleId = moduleId,
             Title = title,
             Summary = summary,
+            Concept = concept,
             Order = order
         };
     }
 
-    /// <summary>
-    /// Returns true when every task in this day has a matching completion.
-    /// Pure domain logic — no EF dependency.
-    /// </summary>
     public bool IsComplete(IEnumerable<Guid> completedTaskIds)
     {
         var completed = completedTaskIds.ToHashSet();

@@ -18,6 +18,10 @@ public sealed class DayConfiguration : IEntityTypeConfiguration<Day>
             .IsRequired()
             .HasMaxLength(1000);
 
+        builder.Property(d => d.Concept)
+            .IsRequired()
+            .HasColumnType("text");
+
         // Enforce display order within a module.
         builder.HasIndex(d => new { d.ModuleId, d.Order }).IsUnique();
 
