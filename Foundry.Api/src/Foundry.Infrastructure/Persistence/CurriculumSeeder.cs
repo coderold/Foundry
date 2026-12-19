@@ -10,24 +10,23 @@ public static class CurriculumSeeder
     public static readonly Guid EventlyCurriculumId =
         new("a1b2c3d4-e5f6-7890-abcd-ef1234567890");
 
+    // Populated during SeedAsync — used by UpdateConceptsAsync
+    private static readonly Dictionary<string, string> _conceptCache = new();
+
     public static async Task SeedAsync(AppDbContext db, ILogger logger)
     {
-        // Delete and reseed if the concept column is empty (first deploy after adding it)
-        var needsReseed = await db.Curricula.AnyAsync(c => c.Id == EventlyCurriculumId) &&
-            await db.Days.AnyAsync(d => d.Concept == string.Empty);
-
-        if (needsReseed)
+        // If concept column is empty on existing lessons, update them in place
+        // rather than deleting — avoids foreign key violations from existing enrollments.
+        if (await db.Curricula.AnyAsync(c => c.Id == EventlyCurriculumId))
         {
-            logger.LogInformation("Reseeding Evently curriculum with concept content...");
-            var existing = await db.Curricula
-                .Include(c => c.Modules)
-                .FirstAsync(c => c.Id == EventlyCurriculumId);
-            db.Curricula.Remove(existing);
-            await db.SaveChangesAsync();
-        }
-
-        if (!needsReseed && await db.Curricula.AnyAsync(c => c.Id == EventlyCurriculumId))
+            var needsConceptUpdate = await db.Days.AnyAsync(d => d.Concept == string.Empty);
+            if (needsConceptUpdate)
+            {
+                logger.LogInformation("Updating lesson concept content...");
+                await UpdateConceptsAsync(db);
+            }
             return;
+        }
 
         logger.LogInformation("Seeding Evently curriculum...");
 
@@ -1559,6 +1558,7 @@ async function register(eventId: string) {
     private static Day AddLesson(
         AppDbContext db, Guid moduleId, string title, string summary, string concept, int order)
     {
+        _conceptCache[title] = concept;
         var d = Day.Create(moduleId, title, summary, concept, order);
         db.Days.Add(d);
         return d;
@@ -1591,6 +1591,478 @@ async function register(eventId: string) {
 
     private static (VerificationCheckType, string) Check(
         VerificationCheckType type, string configJson) => (type, configJson);
+
+    private static async Task UpdateConceptsAsync(AppDbContext db)
+    {
+        // _conceptCache is empty when this is called before SeedAsync has run AddLesson.
+        // Build it by calling the concept-only path.
+        if (_conceptCache.Count == 0)
+            PopulateConceptCache();
+
+        var days = await db.Days
+            .Where(d => d.Concept == string.Empty)
+            .ToListAsync();
+
+        foreach (var day in days)
+        {
+            if (_conceptCache.TryGetValue(day.Title, out var concept))
+                typeof(Domain.Entities.Day).GetProperty("Concept")!.SetValue(day, concept);
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    // Runs the AddLesson calls without touching the DB to populate _conceptCache.
+    private static void PopulateConceptCache()
+    {
+        void Track(string title, string concept) => _conceptCache[title] = concept;
+
+        Track("Your First C# Program", """
+# Your First C# Program
+
+Before building the API, you need to get comfortable with C#. In this module you will build a small console app that models an event booking system — the same domain as the full platform you will build later.
+
+## Create the project
+
+```bash
+dotnet new console -n Evently.Console
+cd Evently.Console
+dotnet run
+```
+
+## Your task
+
+Open `Program.cs`. Declare variables for event name, date, and capacity. Print them with `Console.WriteLine`. Run `dotnet run` to confirm the output.
+""");
+        Track("Classes and Objects", """
+# Classes and Objects
+
+A class bundles related data and behaviour together. Use **private setters** so only the class can change its own data, and a **static factory method** instead of a public constructor to enforce validation.
+
+```csharp
+public sealed class Event
+{
+    public Guid Id { get; private set; }
+    public string Name { get; private set; }
+
+    private Event() { Name = string.Empty; }
+
+    public static Event Create(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return new Event { Id = Guid.NewGuid(), Name = name };
+    }
+}
+```
+
+## Your task
+
+Create `Evently.Console/Event.cs` with private setters and a static `Create` factory method. Add an `Attendee.cs` class and a `Register(Attendee attendee)` method on `Event`.
+""");
+        Track("Collections and LINQ", """
+# Collections and LINQ
+
+A `List<T>` holds multiple objects. LINQ lets you filter and sort them with readable syntax:
+
+```csharp
+var upcoming = events.Where(e => e.Date <= DateTime.UtcNow.AddDays(14))
+                     .OrderBy(e => e.Date);
+```
+
+Throw an `InvalidOperationException` from `Event.Register` when the event is full.
+
+## Your task
+
+Create a list of 5 events in Program.cs. Use `.Where(` to print only events in the next 14 days. Add a capacity guard to `Event.Register`.
+""");
+        Track("Scaffold the API", """
+# Scaffold the API
+
+ASP.NET Core Minimal API maps URLs to C# functions:
+
+```bash
+mkdir -p src
+cd src
+dotnet new webapi -n Evently.Api --no-openapi
+```
+
+```csharp
+app.MapGet("/events", () => new[] {
+    new { Id = Guid.NewGuid(), Name = "dotnet conf" }
+});
+```
+
+## Project structure
+
+```
+src/
+  Evently.Api/
+    Program.cs
+    Evently.Api.csproj
+```
+
+## Your task
+
+Create `src/Evently.Api`. Add a `GET /events` endpoint returning a hardcoded list of 2 events.
+""");
+        Track("Route Parameters and Status Codes", """
+# Route Parameters and Status Codes
+
+```csharp
+app.MapGet("/events/{id:guid}", (Guid id) =>
+    events.Find(e => e.Id == id) is var ev && ev != null
+        ? Results.Ok(ev)
+        : Results.NotFound());
+
+app.MapPost("/events", (CreateEventRequest req) =>
+    Results.Created($"/events/{id}", newEvent));
+```
+
+| Code | Use |
+|------|-----|
+| 200 | Successful GET |
+| 201 | Resource created |
+| 404 | Not found |
+
+## Your task
+
+Add `GET /events/{id}` with 404 handling and `POST /events` returning 201 Created.
+""");
+        Track("Clean Architecture — Domain Project", """
+# Clean Architecture — Domain Project
+
+Dependencies only point inward:
+
+```
+Evently.Api → Evently.Application → Evently.Domain
+Evently.Infrastructure → Evently.Domain
+```
+
+```bash
+cd src
+dotnet new classlib -n Evently.Domain
+mkdir -p Evently.Domain/Entities Evently.Domain/Exceptions
+```
+
+Domain entities use private setters and static factory methods. The `sealed` keyword prevents subclassing.
+
+## Your task
+
+Create `src/Evently.Domain`. Add `Entities/Event.cs` with private setters, a `Create` factory, and a `Register(Guid attendeeId)` method. Add `Entities/Registration.cs`.
+""");
+        Track("Domain Exceptions", """
+# Domain Exceptions
+
+Replace generic exceptions with typed ones so callers can catch exactly what went wrong:
+
+```csharp
+public sealed class EventFullException : Exception
+{
+    public EventFullException(Guid eventId)
+        : base($"Event {eventId} has reached its capacity.") { }
+}
+```
+
+```
+src/Evently.Domain/
+  Exceptions/
+    EventFullException.cs
+    EventNotFoundException.cs
+```
+
+## Your task
+
+Create both exception files. Update `Event.Register` to throw `EventFullException` instead of `InvalidOperationException`.
+""");
+        Track("Infrastructure Project and DbContext", """
+# Infrastructure Project and DbContext
+
+```bash
+cd src
+dotnet new classlib -n Evently.Infrastructure
+dotnet add Evently.Infrastructure package Npgsql.EntityFrameworkCore.PostgreSQL
+```
+
+Start a local Postgres:
+
+```bash
+docker run -d --name evently-db \
+  -e POSTGRES_DB=evently -e POSTGRES_USER=evently -e POSTGRES_PASSWORD=evently \
+  -p 5432:5432 postgres:16-alpine
+```
+
+Create the migration:
+
+```bash
+export EVENTLY_DB="Host=localhost;Port=5432;Database=evently;Username=evently;Password=evently"
+dotnet ef migrations add InitialSchema \
+  --project src/Evently.Infrastructure \
+  --startup-project src/Evently.Api \
+  --output-dir Persistence/Migrations
+```
+
+## Your task
+
+Create `src/Evently.Infrastructure/Persistence/AppDbContext.cs` with `DbSet<Event>`. Run the migration command above.
+""");
+        Track("Filtering and Pagination", """
+# Filtering and Pagination
+
+Never return all records unfiltered. Pagination is not optional in production.
+
+```csharp
+app.MapGet("/events", async (AppDbContext db, int page = 1, int pageSize = 10, string? search = null) =>
+{
+    var query = db.Events.AsQueryable();
+    if (search != null) query = query.Where(e => e.Name.Contains(search));
+    var total = await query.CountAsync();
+    var items = await query.OrderBy(e => e.Date).Skip((page-1)*pageSize).Take(pageSize).ToListAsync();
+    return Results.Ok(new { total, page, pageSize, items });
+});
+```
+
+## Your task
+
+Update `GET /events` to accept `page`, `pageSize`, and `search` parameters. Return `total`, `page`, `pageSize`, and `items`.
+""");
+        Track("MediatR and Commands", """
+# MediatR and Commands
+
+CQRS separates **Commands** (change state) from **Queries** (read state). MediatR routes them to handlers.
+
+```bash
+dotnet new classlib -n Evently.Application
+dotnet add Evently.Application package MediatR
+dotnet add Evently.Application package FluentValidation
+```
+
+```csharp
+public record CreateEventCommand(string Name, DateTime Date, int Capacity) : IRequest<Guid>;
+
+public sealed class CreateEventCommandHandler(AppDbContext db) : IRequestHandler<CreateEventCommand, Guid>
+{
+    public async Task<Guid> Handle(CreateEventCommand req, CancellationToken ct)
+    {
+        var ev = Event.Create(req.Name, req.Date, req.Capacity);
+        db.Events.Add(ev); await db.SaveChangesAsync(ct);
+        return ev.Id;
+    }
+}
+```
+
+## Your task
+
+Create `src/Evently.Application`. Add `Events/CreateEventCommand.cs` implementing `IRequest<Guid>` and its handler. Add a `ValidationBehavior` pipeline.
+""");
+        Track("Queries and Registration", """
+# Queries and Registration
+
+Queries read state without changing it:
+
+```csharp
+public record GetEventsQuery(int Page, int PageSize, string? Search) : IRequest<PagedResult<EventDto>>;
+```
+
+The `RegisterForEventCommand` handler must:
+1. Load the event with `.Include(e => e.Registrations)`
+2. Call `ev.Register(attendeeId)` — the domain enforces capacity
+3. Persist and return the registration ID
+
+## Project structure
+
+```
+src/Evently.Application/
+  Events/
+    GetEventsQuery.cs
+    GetEventByIdQuery.cs
+  Registrations/
+    RegisterForEventCommand.cs
+```
+
+## Your task
+
+Add both queries and their handlers. Add `RegisterForEventCommand`. Wire them to the API endpoints.
+""");
+        Track("Users and Password Hashing", """
+# Users and Password Hashing
+
+Never store plain text passwords. BCrypt is slow by design — making brute-force attacks impractical.
+
+```bash
+dotnet add package BCrypt.Net-Next
+```
+
+```csharp
+PasswordHash = BCrypt.Net.BCrypt.HashPassword(plainPassword);
+BCrypt.Net.BCrypt.Verify(plainPassword, PasswordHash); // returns bool
+```
+
+## Project structure
+
+```
+src/Evently.Domain/Entities/User.cs
+src/Evently.Application/Auth/RegisterUserCommand.cs
+src/Evently.Application/Auth/LoginCommand.cs
+```
+
+## Your task
+
+Create `User.cs` with `Email`, `PasswordHash`, `DisplayName`. Add `RegisterUserCommand` and `LoginCommand` — the login handler must issue a JWT using `JwtSecurityTokenHandler`.
+""");
+        Track("Protecting Endpoints", """
+# Protecting Endpoints
+
+```bash
+dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
+```
+
+**Order matters** in the middleware pipeline:
+
+```csharp
+app.UseAuthentication();   // must come before
+app.UseAuthorization();    // must come after
+```
+
+Protect an endpoint:
+
+```csharp
+app.MapPost("/events", ...).RequireAuthorization();
+```
+
+Read the current user:
+
+```csharp
+var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+```
+
+## Your task
+
+Add `AddAuthentication().AddJwtBearer(...)`. Add `UseAuthentication()` and `UseAuthorization()`. Add `.RequireAuthorization()` to `POST /events` and `POST /registrations`.
+""");
+        Track("Containerise the API", """
+# Containerise the API
+
+A multi-stage Dockerfile compiles with the SDK image and runs with the smaller runtime image:
+
+```dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY src/Evently.Api/Evently.Api.csproj src/Evently.Api/
+RUN dotnet restore src/Evently.Api/Evently.Api.csproj
+COPY src/ src/
+RUN dotnet publish src/Evently.Api/Evently.Api.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/publish .
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Evently.Api.dll"]
+```
+
+```bash
+docker build -t evently-api .
+docker run -p 8080:8080 evently-api
+```
+
+## Your task
+
+Create a `Dockerfile` at the project root with the multi-stage build above.
+""");
+        Track("docker-compose for Local Dev", """
+# docker-compose for Local Dev
+
+```yaml
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: evently
+      POSTGRES_USER: evently
+      POSTGRES_PASSWORD: evently
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evently"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+```
+
+```bash
+docker compose up --build
+```
+
+The `depends_on` with `service_healthy` ensures Postgres is ready before the API starts.
+
+## Your task
+
+Create `docker-compose.yml` with `api` and `db` services. The `api` must `depends_on` the `db` with a health check condition.
+""");
+        Track("Minimal React — Read This First", """
+# A Note Before You Start React
+
+> **This module teaches the minimum React needed to connect a frontend to your API.**
+> React is not the focus of this course — .NET is. The goal is employability: most .NET backend roles expect you to understand how a React frontend consumes an API.
+
+## Scaffold
+
+```bash
+npm create vite@latest evently-web -- --template react-ts
+cd evently-web
+npm install
+npm run dev
+```
+
+## Configure CORS on the API
+
+```csharp
+builder.Services.AddCors(options =>
+    options.AddPolicy("frontend",
+        p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod()));
+
+app.UseCors("frontend");
+```
+
+## Your task
+
+Scaffold `evently-web`. Add `AddCors` to Program.cs. In `App.tsx` use `useEffect` and `fetch` to call `GET /events` and display the event names.
+""");
+        Track("Event Detail and Auth", """
+# Event Detail and Auth
+
+```bash
+npm install react-router-dom
+```
+
+```tsx
+// Login
+const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+});
+const { token } = await res.json();
+localStorage.setItem('jwt', token);
+
+// Authenticated request
+const token = localStorage.getItem('jwt');
+await fetch(`/api/events/${id}/register`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${token}` },
+});
+```
+
+## Your task
+
+Add React Router with routes for `/` and `/events/:id`. Create a login form that stores the JWT in `localStorage`. Add a Register button that attaches the token as a Bearer header.
+""");
+    }
 
     private static void SetId<T>(T entity, Guid id)
     {
