@@ -12,7 +12,21 @@ public static class CurriculumSeeder
 
     public static async Task SeedAsync(AppDbContext db, ILogger logger)
     {
-        if (await db.Curricula.AnyAsync(c => c.Id == EventlyCurriculumId))
+        // Delete and reseed if the concept column is empty (first deploy after adding it)
+        var needsReseed = await db.Curricula.AnyAsync(c => c.Id == EventlyCurriculumId) &&
+            await db.Days.AnyAsync(d => d.Concept == string.Empty);
+
+        if (needsReseed)
+        {
+            logger.LogInformation("Reseeding Evently curriculum with concept content...");
+            var existing = await db.Curricula
+                .Include(c => c.Modules)
+                .FirstAsync(c => c.Id == EventlyCurriculumId);
+            db.Curricula.Remove(existing);
+            await db.SaveChangesAsync();
+        }
+
+        if (!needsReseed && await db.Curricula.AnyAsync(c => c.Id == EventlyCurriculumId))
             return;
 
         logger.LogInformation("Seeding Evently curriculum...");
