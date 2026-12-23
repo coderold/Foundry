@@ -110,6 +110,8 @@ app.MapEnrollmentEndpoints();
 app.MapTimelineEndpoints();
 app.MapTaskEndpoints();
 app.MapStreakEndpoints();
+app.MapQuizEndpoints();
+app.MapLibraryEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {
