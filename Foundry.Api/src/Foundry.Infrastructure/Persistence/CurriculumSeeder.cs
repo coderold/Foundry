@@ -10,67 +10,326 @@ public static class CurriculumSeeder
     public static readonly Guid EventlyCurriculumId =
         new("a1b2c3d4-e5f6-7890-abcd-ef1234567890");
 
-    // Populated during SeedAsync — used by UpdateConceptsAsync
-    private static readonly Dictionary<string, string> _conceptCache = new();
-
     public static async Task SeedAsync(AppDbContext db, ILogger logger)
     {
-        // If concept column is empty on existing lessons, update them in place
-        // rather than deleting — avoids foreign key violations from existing enrollments.
         if (await db.Curricula.AnyAsync(c => c.Id == EventlyCurriculumId))
-        {
-            var needsConceptUpdate = await db.Days.AnyAsync(d => d.Concept == string.Empty);
-            if (needsConceptUpdate)
-            {
-                logger.LogInformation("Updating lesson concept content...");
-                await UpdateConceptsAsync(db);
-            }
             return;
-        }
 
         logger.LogInformation("Seeding Evently curriculum...");
 
         var curriculum = Curriculum.Create(
             "Evently — Build a Real Event Booking Platform",
-            "Learn full-stack .NET by building Evently, a real event booking platform. " +
-            "You go from C# basics to a deployed API with a React frontend, covering Clean Architecture, " +
-            "EF Core, JWT auth, Docker, and React.",
-            "1.0.0");
+            "Learn full-stack .NET by building a real event booking platform from scratch. " +
+            "Start from zero — terminal, Git, C# — and finish with a deployed API and a React frontend.",
+            "2.0.0");
 
         SetId(curriculum, EventlyCurriculumId);
         curriculum.Publish();
         db.Curricula.Add(curriculum);
 
-        // ── Module 1: C# Fundamentals ─────────────────────────────────────────
-        var mod1 = AddModule(db, curriculum.Id, "C# Fundamentals", 1);
+        // ── Module 0: Before You Write Code ──────────────────────────────────
+        var mod0 = AddModule(db, curriculum.Id, "Before You Write Code", 1, isFree: true);
 
-        var l1 = AddLesson(db, mod1.Id,
+        var m0l1 = AddLesson(db, mod0.Id,
+            "Set Up Your Machine",
+            "Install the tools you need and confirm everything works.",
+            """
+# Before You Write Code
+
+Before anything else, you need three things installed: Git, .NET, and Node.js (for the React module later). Let's confirm they're all there.
+
+This module has no coding. It is pure setup. It takes about 15 minutes and you only do it once.
+
+---
+
+Every step in Foundry runs in your **VS Code integrated terminal**. Open it with:
+
+```
+Ctrl + ` (backtick)
+```
+
+or from the menu: **Terminal → New Terminal**.
+
+You will see a prompt like `$` or `>`. Type commands there and press Enter.
+""",
+            1);
+
+        AddStep(db, m0l1.Id,
+            "Open the terminal",
+            """
+## Open the VS Code terminal
+
+Press **Ctrl + `** (the backtick key, below Escape) to open the integrated terminal.
+
+You should see a prompt. Type this and press Enter:
+
+```bash
+echo "terminal works"
+```
+
+You should see `terminal works` printed back. If you do, the terminal is ready.
+
+> **Why the integrated terminal?** Foundry verifies your work by reading files and running commands in your workspace. The integrated terminal runs in the right folder automatically.
+""",
+            1,
+            requiresVerification: false,
+            tip: "On Mac, use Ctrl + ` or Cmd + J");
+
+        AddStep(db, m0l1.Id,
+            "Verify Git is installed",
+            """
+## Check Git
+
+Run this command:
+
+```bash
+git --version
+```
+
+You should see something like `git version 2.45.0`. The exact version doesn't matter — anything 2.30+ is fine.
+
+**If you get "command not found"**, download Git from [git-scm.com](https://git-scm.com) and restart VS Code.
+""",
+            2,
+            requiresVerification: true,
+            tip: "Git comes pre-installed on Mac and most Linux distros",
+            suggestedCommitMessage: "",
+            commitMessagePattern: "",
+            commitMessageExplanation: "",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git --version"}""")
+            });
+
+        AddStep(db, m0l1.Id,
+            "Verify .NET is installed",
+            """
+## Check .NET
+
+Run this:
+
+```bash
+dotnet --version
+```
+
+You should see `10.0.x`. If you see an older version or "command not found", download .NET 10 from [dot.net](https://dotnet.microsoft.com/download).
+
+> **.NET** is the runtime and SDK that runs your C# code. The SDK includes the compiler, the `dotnet` CLI, and project templates.
+""",
+            3,
+            requiresVerification: true,
+            tip: "You need .NET 10 or later",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet --version"}""")
+            });
+
+        var m0l2 = AddLesson(db, mod0.Id,
+            "Configure Git",
+            "Tell Git who you are. Every commit you make will be signed with this identity.",
+            """
+# Configure Git
+
+Git attaches your name and email to every commit you make. This is how teammates (and future-you) know who changed what and when.
+
+You only need to do this once. The settings are saved globally on your machine.
+""",
+            2);
+
+        AddStep(db, m0l2.Id,
+            "Set your name",
+            """
+## Set your Git username
+
+Replace `Your Name` with your actual name:
+
+```bash
+git config --global user.name "Your Name"
+```
+
+Confirm it was saved:
+
+```bash
+git config --global user.name
+```
+
+You should see your name printed back.
+""",
+            1,
+            requiresVerification: true,
+            tip: "Use your real name — this appears in commit history",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git config --global user.name"}""")
+            });
+
+        AddStep(db, m0l2.Id,
+            "Set your email",
+            """
+## Set your Git email
+
+Use the same email as your GitHub account:
+
+```bash
+git config --global user.email "you@example.com"
+```
+
+Confirm:
+
+```bash
+git config --global user.email
+```
+""",
+            2,
+            requiresVerification: true,
+            tip: "Use the same email as your GitHub account so commits link to your profile",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git config --global user.email"}""")
+            });
+
+        var m0l3 = AddLesson(db, mod0.Id,
+            "Create Your Project Repository",
+            "Create the folder structure and initialize a Git repository.",
+            """
+# Create Your Project Repository
+
+Every project lives in a **repository** — a folder that Git is tracking. When you run `git init`, Git creates a hidden `.git` folder inside your project. That folder stores the entire history of every change you ever make.
+
+You are about to create the repository where you will build Evently.
+""",
+            3);
+
+        AddStep(db, m0l3.Id,
+            "Create the project folder",
+            """
+## Create and open your project folder
+
+Run these commands one at a time:
+
+```bash
+mkdir Evently
+cd Evently
+```
+
+Then open this folder in VS Code:
+
+```bash
+code .
+```
+
+VS Code will reload with `Evently` as the workspace. The terminal prompt should now show you're inside the `Evently` folder.
+
+> **Convention:** project folders use PascalCase in .NET — `Evently`, not `evently` or `evently-app`.
+""",
+            1,
+            requiresVerification: true,
+            tip: "If 'code .' doesn't work, open VS Code manually and use File → Open Folder",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"pwd"}""")
+            });
+
+        AddStep(db, m0l3.Id,
+            "Initialize the Git repository",
+            """
+## Run git init
+
+```bash
+git init
+```
+
+You should see: `Initialized empty Git repository in .../Evently/.git/`
+
+Now check the status:
+
+```bash
+git status
+```
+
+Output: `On branch main` (or `master`) — `nothing to commit`.
+
+Your repository exists. It is empty, but it's tracking this folder. Every file you create from now on can be added to Git history.
+""",
+            2,
+            requiresVerification: true,
+            tip: "git init creates the .git folder — never delete or modify it manually",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git status","workingDirectory":"Evently"}""")
+            });
+
+        AddStep(db, m0l3.Id,
+            "Create a .gitignore",
+            """
+## Create a .gitignore file
+
+A `.gitignore` tells Git which files to never track. For .NET projects, we ignore:
+- `bin/` and `obj/` — compiled output, regenerated on every build
+- `.env` files — secrets, never commit these
+- `.vs/` — VS Code/Visual Studio metadata
+
+Create the file:
+
+```bash
+dotnet new gitignore
+```
+
+This generates a `.gitignore` pre-populated with all the right patterns for .NET.
+
+Check it was created:
+
+```bash
+ls -la | grep gitignore
+```
+""",
+            3,
+            requiresVerification: true,
+            tip: "Always create .gitignore before your first commit",
+            suggestedCommitMessage: "chore: initialize repository",
+            commitMessagePattern: @"^chore:",
+            commitMessageExplanation: "`chore` is for setup and maintenance that doesn't add business value. No scope needed here — this is a repo-level change.",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":".gitignore"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git status"}""")
+            });
+
+        AddQuiz(db, m0l3.Id, new[]
+        {
+            ("What does `git init` do?",
+             new[] { "Downloads the project from GitHub", "Creates a new Git repository in the current folder", "Logs you into GitHub", "Creates a new .NET project" },
+             1,
+             "`git init` creates a hidden `.git` folder in your current directory. This folder stores all version history. Without it, Git has nothing to track."),
+            ("What belongs in a .gitignore?",
+             new[] { "Your source code files", "README.md", "Build output like bin/ and obj/", "Your .csproj files" },
+             2,
+             "Build output is regenerated every time you compile — there's no reason to commit it. Committing it wastes space and causes conflicts."),
+        });
+
+        // ── Module 1: C# Fundamentals ─────────────────────────────────────────
+        var mod1 = AddModule(db, curriculum.Id, "C# Fundamentals", 2, isFree: true);
+
+        var m1l1 = AddLesson(db, mod1.Id,
             "Your First C# Program",
-            "Create a console project and print your first event to the terminal.",
+            "Create a console app and model an event with variables.",
             """
 # Your First C# Program
 
-Before building the API, you need to get comfortable with C#. In this module you will build a small console app that models an event booking system — the same domain as the full platform you will build later.
+You are going to build a small **console application** — a program that runs in the terminal, reads input, prints output, and exits. No web server, no database, no UI. Just C# code.
 
-## What is a console app?
+Why start here? Because you need to get comfortable with the language before adding complexity. The console app you build in this module models the same domain — events, registrations, attendees — that you will later persist to a database and expose over HTTP.
 
-A console app runs in the terminal. It has no UI, no server — just code that runs top to bottom. It is the fastest way to learn a language because there is nothing else in the way.
+Same problem. Different layers. Build the core first.
+""",
+            1);
 
-## Create the project
+        AddStep(db, m1l1.Id,
+            "Create the console project",
+            """
+## Create Evently.Console
 
-Open your terminal and run:
+Inside your `Evently` folder, run:
 
 ```bash
 dotnet new console -n Evently.Console
 cd Evently.Console
-dotnet run
 ```
 
-You should see `Hello, World!` printed to the terminal. That means .NET is installed and working.
-
-## Project structure
-
-After running the command you will have:
+This creates a new folder `Evently.Console/` with two files:
 
 ```
 Evently.Console/
@@ -78,9 +337,32 @@ Evently.Console/
   Evently.Console.csproj  ← project configuration
 ```
 
-## Your task
+The `.csproj` file is an XML file that tells .NET what your project is — its name, target framework, and dependencies. You rarely edit it by hand.
 
-Open `Program.cs`. Replace the contents with code that declares three variables and prints them:
+Run the project:
+
+```bash
+dotnet run
+```
+
+You should see: `Hello, World!`
+
+> **dotnet run** compiles your code and runs it in one step. During development you will use this constantly.
+""",
+            1,
+            requiresVerification: true,
+            tip: "dotnet run = compile + execute. Use it every time you want to test your code.",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"Evently.Console/Program.cs"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build","workingDirectory":"Evently.Console"}""")
+            });
+
+        AddStep(db, m1l1.Id,
+            "Declare variables and print event details",
+            """
+## Variables and Console.WriteLine
+
+Open `Evently.Console/Program.cs`. Replace everything with:
 
 ```csharp
 string eventName = "dotnet conf";
@@ -92,84 +374,122 @@ Console.WriteLine($"Date: {eventDate:MMMM dd, yyyy}");
 Console.WriteLine($"Capacity: {capacity} seats");
 ```
 
-Run it with `dotnet run` and confirm the output looks right.
+Run it:
 
-## Conventional Commits
-
-Every task ends with a commit. This course teaches **Conventional Commits** — a standard format used in real teams:
-
-```
-<type>(<scope>): <description>
+```bash
+dotnet run
 ```
 
-- `feat` — a new feature
-- `chore` — setup, config, tooling (no feature added)
-- `fix` — a bug fix
+You should see the event details printed.
 
-For this task the suggested message is:
+---
 
-```
-chore(console): scaffold console project
-```
+**What you just used:**
 
-`chore` because we are setting up, `console` is the scope, and the description says what we did.
+| Concept | Example |
+|---|---|
+| `string` | Text — always in double quotes |
+| `DateTime` | A date and time value |
+| `int` | A whole number |
+| `$"..."` | String interpolation — embed variables with `{name}` |
+| `Console.WriteLine` | Print a line to the terminal |
+
+> **String interpolation** (`$"Hello, {name}!"`) is cleaner than concatenation (`"Hello, " + name + "!"`). You will use it everywhere in C#.
 """,
-            1);
-
-        AddTask(db, l1.Id,
-            "Create the console project and print event details",
-            "Run `dotnet new console -n Evently.Console`. In Program.cs declare variables for event name, date, and capacity. Print them with Console.WriteLine. Run `dotnet run` to verify the output.",
-            "dotnet build must succeed and Program.cs must contain Console.WriteLine.",
-            1,
-            "chore(console): scaffold console project",
-            @"^chore\(console\):",
-            "Use `chore` for setup tasks that add no business logic.",
-            new[] {
-                Check(VerificationCheckType.CommandSucceeds, @"{""command"":""dotnet build"",""workingDirectory"":""Evently.Console""}"),
-                Check(VerificationCheckType.FileExists, @"{""path"":""Evently.Console/Program.cs""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""Evently.Console/Program.cs"",""pattern"":""Console\\.WriteLine""}"),
+            2,
+            requiresVerification: true,
+            tip: "Format dates with :MMMM dd, yyyy inside the interpolation braces",
+            suggestedCommitMessage: "feat(console): print event details",
+            commitMessagePattern: @"^feat\(console\):",
+            commitMessageExplanation: "`feat` = new behaviour. `(console)` = the scope (which part of the project). Description is lowercase, present tense.",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Program.cs","pattern":"Console\\.WriteLine"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Program.cs","pattern":"\\$\""}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build","workingDirectory":"Evently.Console"}""")
             });
 
-        var l2 = AddLesson(db, mod1.Id,
+        AddQuiz(db, m1l1.Id, new[]
+        {
+            ("What does `dotnet run` do?",
+             new[] { "Only compiles the project", "Compiles and runs the project", "Creates a new project", "Runs tests" },
+             1,
+             "`dotnet run` is a shortcut that compiles and immediately runs your project. For just compiling, use `dotnet build`."),
+            ("What is string interpolation in C#?",
+             new[] { "Declaring a string variable", "Connecting to a string database", "Embedding variables directly inside a string using $\"...{var}...\"", "Converting a number to a string" },
+             2,
+             "String interpolation lets you write `$\"Hello, {name}!\"` instead of `\"Hello, \" + name + \"!\"`. It is the preferred way to build strings in modern C#."),
+        });
+
+        var m1l2 = AddLesson(db, mod1.Id,
             "Classes and Objects",
-            "Move your event data into a proper C# class with properties and a factory method.",
+            "Move event data into a proper C# class with private setters and a factory method.",
             """
 # Classes and Objects
 
-Right now your event data is just floating variables in Program.cs. In real C# code, related data lives together in a **class**.
+Right now your event data lives as loose variables in `Program.cs`. In real C# code, related data lives together in a **class**.
 
-## What is a class?
+A class has two jobs:
+1. Hold data (**properties**)
+2. Define behaviour (**methods**)
 
-A class is a blueprint. It describes what data an object has (properties) and what it can do (methods).
+You are going to create an `Event` class that holds event data and enforces rules about it.
+""",
+            2);
+
+        AddStep(db, m1l2.Id,
+            "Create Event.cs",
+            """
+## One class per file
+
+In C#, the convention is **one class per file**. The filename matches the class name.
+
+Create `Evently.Console/Event.cs`:
 
 ```csharp
-public class Event
+namespace Evently.Console;
+
+public sealed class Event
 {
-    public Guid Id { get; set; }
-    public string Name { get; set; }
-    public DateTime Date { get; set; }
-    public int Capacity { get; set; }
+    public Guid Id { get; private set; }
+    public string Name { get; private set; }
+    public DateTime Date { get; private set; }
+    public int Capacity { get; private set; }
+
+    private Event() { Name = string.Empty; }
 }
 ```
 
-## Private setters
+**Two things to notice:**
 
-In production C# you will almost always see **private setters**. This means only the class itself can change its own data — not anyone from the outside. It prevents bugs where something accidentally overwrites a value.
+1. `private set` — the property can be read by anyone but only changed by the class itself. This is **encapsulation** — the class controls its own data.
+2. `private Event()` — a private constructor prevents anyone from writing `new Event()`. We'll add a factory method next.
+3. `sealed` — this class cannot be inherited. Domain entities are almost never subclassed.
 
-```csharp
-public string Name { get; private set; }
-```
+> **namespace** groups related code together. Use the project name as the namespace — `Evently.Console`, `Evently.Domain`, etc.
+""",
+            1,
+            requiresVerification: true,
+            tip: "Sealed classes are slightly faster and clearer about intent — they're not meant to be extended",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"Evently.Console/Event.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Event.cs","pattern":"private set"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Event.cs","pattern":"public Guid Id"}""")
+            });
 
-## Factory methods
+        AddStep(db, m1l2.Id,
+            "Add a factory method",
+            """
+## Why not use a constructor?
 
-Instead of `new Event { Name = "..." }` (which bypasses any validation), production code uses a static factory method:
+A public constructor like `new Event("dotnet conf", ...)` has no way to enforce rules — anyone can pass empty strings or past dates.
+
+A **static factory method** runs validation before creating the object:
 
 ```csharp
 public static Event Create(string name, DateTime date, int capacity)
 {
-    if (string.IsNullOrWhiteSpace(name))
-        throw new ArgumentException("Name is required.");
-    if (date < DateTime.UtcNow)
+    ArgumentException.ThrowIfNullOrWhiteSpace(name);
+    if (date <= DateTime.UtcNow)
         throw new ArgumentException("Event date must be in the future.");
     if (capacity < 1)
         throw new ArgumentException("Capacity must be at least 1.");
@@ -184,178 +504,563 @@ public static Event Create(string name, DateTime date, int capacity)
 }
 ```
 
-## Project structure convention
+Add this method inside your `Event` class. Then update `Program.cs` to use it:
 
-Create a new file for the class — one class per file is the C# convention:
-
-```
-Evently.Console/
-  Program.cs
-  Event.cs        ← new file
+```csharp
+var ev = Event.Create("dotnet conf", DateTime.UtcNow.AddDays(30), 500);
+Console.WriteLine($"Created: {ev.Name} on {ev.Date:MMMM dd, yyyy}");
 ```
 
-## Your task
-
-Create `Evently.Console/Event.cs` with the `Event` class. Use private setters and a static `Create` factory method that validates the inputs. Update `Program.cs` to use `Event.Create(...)` instead of raw variables.
+Run it. If you try passing an empty name or past date, it throws immediately — the object never exists in an invalid state.
 """,
-            2);
-
-        AddTask(db, l2.Id,
-            "Create the Event class with private setters and a factory method",
-            "Create Event.cs in Evently.Console. Add properties: Id (Guid), Name (string), Date (DateTime), Capacity (int) — all with private setters. Add a static Create method that validates inputs. Update Program.cs to use it.",
-            "Event.cs must exist with a Guid Id property and a static Create method.",
-            1,
-            "feat(console): add Event class",
-            @"^feat\(console\):",
-            "Use `feat` when you add a new behaviour or concept.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""Evently.Console/Event.cs""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""Evently.Console/Event.cs"",""pattern"":""public Guid Id""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""Evently.Console/Event.cs"",""pattern"":""public static Event Create""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""Evently.Console/Event.cs"",""pattern"":""private set""}"),
-            });
-
-        AddTask(db, l2.Id,
-            "Add an Attendee class and a Register method",
-            "Create Attendee.cs with Id (Guid) and Name (string). Add a List<Attendee> property to Event and a Register(Attendee attendee) method that adds them to the list.",
-            "Attendee.cs must exist and Event.cs must contain a Register method.",
             2,
-            "feat(console): add Attendee and registration",
-            @"^feat\(console\):",
-            "Use `feat` when adding new behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""Evently.Console/Attendee.cs""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""Evently.Console/Event.cs"",""pattern"":""void Register""}"),
+            requiresVerification: true,
+            tip: "ArgumentException.ThrowIfNullOrWhiteSpace is .NET 6+ — cleaner than writing the if yourself",
+            suggestedCommitMessage: "feat(console): add Event class with factory method",
+            commitMessagePattern: @"^feat\(console\):",
+            commitMessageExplanation: "feat = new behaviour added. The Event class is new functionality.",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Event.cs","pattern":"public static Event Create"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Event.cs","pattern":"ArgumentException"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build","workingDirectory":"Evently.Console"}""")
             });
 
-        var l3 = AddLesson(db, mod1.Id,
+        AddStep(db, m1l2.Id,
+            "Add Attendee and Register",
+            """
+## Multiple classes working together
+
+Create `Evently.Console/Attendee.cs`:
+
+```csharp
+namespace Evently.Console;
+
+public sealed class Attendee
+{
+    public Guid Id { get; private set; }
+    public string Name { get; private set; }
+
+    private Attendee() { Name = string.Empty; }
+
+    public static Attendee Create(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return new Attendee { Id = Guid.NewGuid(), Name = name };
+    }
+}
+```
+
+Now add a registration list and `Register` method to `Event`:
+
+```csharp
+private readonly List<Attendee> _attendees = [];
+public IReadOnlyList<Attendee> Attendees => _attendees.AsReadOnly();
+
+public void Register(Attendee attendee)
+{
+    if (_attendees.Count >= Capacity)
+        throw new InvalidOperationException($"{Name} is at capacity.");
+    _attendees.Add(attendee);
+}
+```
+
+> `IReadOnlyList<T>` exposes the list as read-only to callers — they can read it but can't add or remove items directly. The `List<T>` itself stays private.
+
+Test it in `Program.cs`:
+
+```csharp
+var ev = Event.Create("dotnet conf", DateTime.UtcNow.AddDays(30), 2);
+ev.Register(Attendee.Create("Alice"));
+ev.Register(Attendee.Create("Bob"));
+Console.WriteLine($"Registered: {ev.Attendees.Count}/{ev.Capacity}");
+```
+""",
+            3,
+            requiresVerification: true,
+            tip: "IReadOnlyList exposes the data without exposing the ability to modify it",
+            suggestedCommitMessage: "feat(console): add Attendee and registration",
+            commitMessagePattern: @"^feat\(console\):",
+            commitMessageExplanation: "feat = new behaviour. Each commit should represent one logical change.",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"Evently.Console/Attendee.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Event.cs","pattern":"void Register"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Event.cs","pattern":"IReadOnlyList"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build","workingDirectory":"Evently.Console"}""")
+            });
+
+        AddQuiz(db, m1l2.Id, new[]
+        {
+            ("Why use `private set` on a property?",
+             new[] { "It makes the property faster to access", "It prevents the class from changing its own data", "It prevents external code from changing the value — only the class itself can", "It makes the property required" },
+             2,
+             "Private setters enforce encapsulation — the object controls its own state. External code can read the value but cannot overwrite it without going through a method that can apply business rules."),
+            ("Why use a factory method instead of a public constructor?",
+             new[] { "Constructors are slower than methods", "Factory methods can return null when validation fails", "Factory methods can validate inputs before creating the object", "It is just a naming convention" },
+             2,
+             "With a factory method, validation runs before the object is created. If validation fails, the object never exists. With a public constructor, you need to remember to validate after construction — easy to forget."),
+            ("What does `sealed` on a class mean?",
+             new[] { "The class can only have private members", "The class cannot be instantiated", "The class cannot be used as a base class for inheritance", "The class is immutable" },
+             2,
+             "`sealed` prevents other classes from inheriting from this one. Domain entities are almost always sealed — there's no reason to extend them and doing so would create confusing hierarchies."),
+        });
+
+        var m1l3 = AddLesson(db, mod1.Id,
             "Collections and LINQ",
-            "Filter and sort a list of events using LINQ.",
+            "Filter, sort, and transform lists of events using LINQ.",
             """
 # Collections and LINQ
 
-## Collections
+You have one event. Real applications have thousands.
 
-A `List<T>` holds multiple objects of the same type. You already added `List<Attendee>` to Event — now we will work with a list of events.
+**LINQ** (Language Integrated Query) is C#'s built-in toolkit for querying collections. It reads like English and handles filtering, sorting, grouping, and transforming data.
+
+You will use LINQ constantly — in this console app, in your API handlers, in your database queries.
+""",
+            3);
+
+        AddStep(db, m1l3.Id,
+            "Create a list of events",
+            """
+## List<T>
+
+A `List<T>` holds multiple objects of the same type. Create several events in `Program.cs`:
 
 ```csharp
 var events = new List<Event>
 {
-    Event.Create("dotnet conf", DateTime.UtcNow.AddDays(10), 500),
-    Event.Create("VS Code day", DateTime.UtcNow.AddDays(5), 100),
+    Event.Create("dotnet conf", DateTime.UtcNow.AddDays(5), 500),
+    Event.Create("VS Code day", DateTime.UtcNow.AddDays(14), 100),
     Event.Create("Azure Summit", DateTime.UtcNow.AddDays(30), 1000),
+    Event.Create("C# workshop", DateTime.UtcNow.AddDays(60), 25),
+    Event.Create("Blazor meetup", DateTime.UtcNow.AddDays(90), 50),
 };
+
+Console.WriteLine($"Total events: {events.Count}");
 ```
 
-## LINQ
+Run it. You should see `Total events: 5`.
 
-LINQ (Language Integrated Query) lets you filter, sort, and transform collections with readable syntax.
+> `Count` on a list returns the number of items. It's a property, not a method — no parentheses.
+""",
+            1,
+            requiresVerification: true,
+            tip: "List<T> is zero-indexed — events[0] is the first item",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Program.cs","pattern":"List<Event>"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build","workingDirectory":"Evently.Console"}""")
+            });
+
+        AddStep(db, m1l3.Id,
+            "Filter with Where",
+            """
+## Filter with .Where()
+
+LINQ's `.Where()` takes a **lambda** — an inline function — and returns only items that match:
 
 ```csharp
-// Filter — only events in the next 7 days
-var soonEvents = events.Where(e => e.Date <= DateTime.UtcNow.AddDays(7));
+var soonEvents = events
+    .Where(e => e.Date <= DateTime.UtcNow.AddDays(14))
+    .ToList();
 
-// Sort — earliest first
-var sorted = events.OrderBy(e => e.Date);
-
-// First match
-var bigEvent = events.FirstOrDefault(e => e.Capacity > 500);
+Console.WriteLine($"Events in the next 14 days: {soonEvents.Count}");
+foreach (var e in soonEvents)
+    Console.WriteLine($"  - {e.Name} ({e.Date:MMM dd})");
 ```
 
-## Exceptions
+**Breaking down the lambda:** `e => e.Date <= DateTime.UtcNow.AddDays(14)`
+- `e` is the current item (each event in the list)
+- `=>` separates the parameter from the body
+- The body is a condition that returns `true` or `false`
 
-When something is invalid, C# throws an exception. You can catch it:
+`.Where()` returns only the items where the condition is `true`.
+
+> LINQ methods are **lazy** — `.Where()` does not execute immediately. `.ToList()` forces evaluation. Without it, nothing runs.
+""",
+            2,
+            requiresVerification: true,
+            tip: "Chain LINQ methods: .Where(...).OrderBy(...).ToList()",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Program.cs","pattern":"\\.Where\\("}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build","workingDirectory":"Evently.Console"}""")
+            });
+
+        AddStep(db, m1l3.Id,
+            "Sort with OrderBy and handle exceptions",
+            """
+## Sort and guard against full capacity
+
+Add sorting and a capacity check:
 
 ```csharp
+// Sort by date, earliest first
+var sorted = events
+    .OrderBy(e => e.Date)
+    .ToList();
+
+Console.WriteLine("All events (sorted):");
+foreach (var e in sorted)
+    Console.WriteLine($"  {e.Date:MMM dd} — {e.Name} ({e.Capacity} seats)");
+```
+
+Now test the capacity guard:
+
+```csharp
+var smallEvent = Event.Create("tiny meetup", DateTime.UtcNow.AddDays(7), 1);
+smallEvent.Register(Attendee.Create("Alice"));
+
 try
 {
-    var bad = Event.Create("", DateTime.UtcNow.AddDays(1), 100);
+    smallEvent.Register(Attendee.Create("Bob")); // should throw
 }
-catch (ArgumentException ex)
+catch (InvalidOperationException ex)
 {
-    Console.WriteLine($"Error: {ex.Message}");
+    Console.WriteLine($"Caught: {ex.Message}");
 }
 ```
 
-Your `Event.Register` should also enforce capacity — throw an `InvalidOperationException` if the event is full.
-
-## Your task
-
-In Program.cs:
-1. Create a list of 5 events with different dates
-2. Use `.Where(` to print only events happening in the next 14 days
-3. Add a capacity guard to `Event.Register` — throw `InvalidOperationException` when full
+> **Try/catch** handles exceptions gracefully. Without it, an unhandled exception crashes the program. The `catch` block runs only when the exception type matches.
 """,
-            3);
+            3,
+            requiresVerification: true,
+            tip: "Use OrderByDescending for reverse order",
+            suggestedCommitMessage: "feat(console): filter and sort events with LINQ",
+            commitMessagePattern: @"^feat\(console\):",
+            commitMessageExplanation: "feat = adding new behaviour to filter and sort events.",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Program.cs","pattern":"\\.OrderBy\\("}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"Evently.Console/Program.cs","pattern":"catch"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build","workingDirectory":"Evently.Console"}""")
+            });
 
-        AddTask(db, l3.Id,
-            "Filter upcoming events with LINQ",
-            "In Program.cs create a list of 5 events. Use .Where( to filter and print only events in the next 14 days. Use .OrderBy( to sort them by date.",
-            "Program.cs must contain .Where( for filtering.",
+        AddQuiz(db, m1l3.Id, new[]
+        {
+            ("What does .Where() return?",
+             new[] { "The first matching item", "A new list with only the items that match the condition", "The index of the matching item", "true or false" },
+             1,
+             ".Where() filters a collection and returns an IEnumerable<T> containing only the items where the lambda returns true. Call .ToList() to materialize it."),
+            ("What is a lambda expression?",
+             new[] { "A type of class", "A database query", "An inline anonymous function written as parameter => body", "A keyword for creating lists" },
+             2,
+             "A lambda is a compact way to write a function inline. `e => e.Capacity > 100` means: for each item e, return true if its Capacity is greater than 100."),
+        });
+
+        // ── Module 2: Git Workflow ─────────────────────────────────────────────
+        var mod2 = AddModule(db, curriculum.Id, "Git Workflow", 3, isFree: true);
+
+        var m2l1 = AddLesson(db, mod2.Id,
+            "Your First Commits",
+            "Stage your work and commit it with a meaningful message.",
+            """
+# Your First Commits
+
+You have written code. Now you need to save it to history.
+
+A **commit** is a snapshot of your project at a specific point in time. Git stores every commit forever. You can always go back.
+
+The workflow is always the same:
+1. Write some code
+2. Stage the changes (`git add`)
+3. Commit with a message (`git commit`)
+
+You will do this hundreds of times building Evently.
+""",
+            1);
+
+        AddStep(db, m2l1.Id,
+            "Check what has changed",
+            """
+## git status
+
+Run this from your `Evently` folder:
+
+```bash
+git status
+```
+
+You will see your files listed as **untracked** — Git sees them but isn't tracking them yet.
+
+```
+Untracked files:
+  Evently.Console/
+```
+
+> **Untracked** means Git knows the file exists but has never been told to watch it.
+""",
             1,
-            "feat(console): filter events with LINQ",
-            @"^feat\(console\):",
-            "Use `feat` when adding new behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""Evently.Console/Program.cs"",""pattern"":""\\.Where\\(""}"),
+            requiresVerification: true,
+            tip: "Run git status constantly — before and after every operation",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git status"}""")
             });
 
-        AddTask(db, l3.Id,
-            "Enforce capacity limit with an exception",
-            "In Event.Register, throw an InvalidOperationException if Attendees.Count >= Capacity. Test it in Program.cs by trying to over-register and catching the exception.",
-            "Event.cs must contain throw new InvalidOperationException.",
+        AddStep(db, m2l1.Id,
+            "Stage your files",
+            """
+## git add
+
+**Staging** tells Git: "include these changes in the next commit."
+
+Add everything in the current folder:
+
+```bash
+git add .
+```
+
+The `.` means "everything here and in subdirectories."
+
+Now check status again:
+
+```bash
+git status
+```
+
+Your files should now show as **Changes to be committed** (usually in green). They are staged — ready to commit.
+
+> **Why a staging area?** It lets you commit only part of your changes. You might have three modified files but only want to commit two of them. Stage exactly what belongs in this commit.
+""",
             2,
-            "feat(console): enforce capacity limit",
-            @"^feat\(console\):",
-            "Use `feat` when adding new behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""Evently.Console/Event.cs"",""pattern"":""throw new InvalidOperationException""}"),
+            requiresVerification: true,
+            tip: "git add -p lets you stage specific lines within a file",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git status"}""")
             });
 
-        // ── Module 2: ASP.NET Core Basics ─────────────────────────────────────
-        var mod2 = AddModule(db, curriculum.Id, "ASP.NET Core Basics", 2);
+        AddStep(db, m2l1.Id,
+            "Make your first commit",
+            """
+## git commit
 
-        var l4 = AddLesson(db, mod2.Id,
+```bash
+git commit -m "feat(console): add Event, Attendee classes and LINQ filtering"
+```
+
+Then verify:
+
+```bash
+git log --oneline
+```
+
+You should see one commit in the log with your message.
+
+---
+
+## Conventional Commits
+
+This course uses **Conventional Commits** — a standard format used in real teams:
+
+```
+<type>(<scope>): <description>
+```
+
+| Type | When to use |
+|------|-------------|
+| `feat` | Adding new functionality |
+| `fix` | Fixing a bug |
+| `chore` | Setup, config, tooling (no feature) |
+| `refactor` | Restructuring without changing behaviour |
+| `docs` | Documentation only |
+| `test` | Adding or updating tests |
+
+**Rules:**
+- Lowercase description
+- Present tense ("add", not "added")
+- No period at the end
+- Scope is optional but helpful
+
+**Good:** `feat(console): add capacity enforcement`
+**Bad:** `Added stuff` / `WIP` / `fix`
+
+> Why does this matter? In a real job, your commit history is read by teammates, used in release notes, and searched when debugging. A good commit message tells the story of your project.
+""",
+            3,
+            requiresVerification: true,
+            tip: "git log --oneline shows a compact one-line-per-commit view",
+            suggestedCommitMessage: "feat(console): add Event, Attendee classes and LINQ filtering",
+            commitMessagePattern: @"^(feat|fix|chore|refactor|docs|test)",
+            commitMessageExplanation: "Use a Conventional Commit type. For new functionality, use `feat`.",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git log --oneline"}"""),
+                Check(VerificationCheckType.PatternMatches, """{"pattern":"^(feat|fix|chore|refactor|docs|test)","target":"commitMessage"}""")
+            });
+
+        AddQuiz(db, m2l1.Id, new[]
+        {
+            ("What does `git add .` do?",
+             new[] { "Commits all changes", "Creates a new branch", "Stages all changes in the current directory for the next commit", "Downloads changes from GitHub" },
+             2,
+             "`git add` moves changes from the working directory to the staging area. The `.` means all files recursively. Without staging, `git commit` has nothing to commit."),
+            ("In Conventional Commits, what does `feat` mean?",
+             new[] { "A bug fix", "A new feature or behaviour", "A formatting change", "A breaking change" },
+             1,
+             "`feat` signals that the commit introduces new functionality. It's used in automated changelogs and versioning tools to know when new features were added."),
+        });
+
+        var m2l2 = AddLesson(db, mod2.Id,
+            "Push to GitHub",
+            "Connect your local repository to GitHub and push your commits.",
+            """
+# Push to GitHub
+
+Your commits exist on your machine. GitHub is where you store them in the cloud — a backup, a collaboration point, and a portfolio.
+
+You are going to create a repository on GitHub and push your local commits to it.
+""",
+            2);
+
+        AddStep(db, m2l2.Id,
+            "Create a GitHub repository",
+            """
+## Create the repo with the GitHub CLI
+
+If you have the GitHub CLI installed (`gh --version`), run:
+
+```bash
+gh repo create Evently --public --source=. --remote=origin --push
+```
+
+This creates a public repo called `Evently` on your account, links it as the `origin` remote, and pushes your commits.
+
+**If you don't have the GitHub CLI:**
+1. Go to [github.com/new](https://github.com/new)
+2. Name it `Evently`, set Public, don't add README or .gitignore
+3. Click Create
+4. Copy the commands GitHub shows under "push an existing repository"
+
+Confirm it worked:
+
+```bash
+git remote -v
+```
+
+You should see `origin` pointing to your GitHub repo.
+""",
+            1,
+            requiresVerification: true,
+            tip: "Install the GitHub CLI with: winget install GitHub.cli (Windows) or brew install gh (Mac)",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git remote -v"}""")
+            });
+
+        AddStep(db, m2l2.Id,
+            "Push future commits",
+            """
+## git push
+
+After this initial setup, pushing is just:
+
+```bash
+git push
+```
+
+Git sends all commits on your current branch to the remote.
+
+Make a small change — add a comment to `Program.cs`, commit it, and push:
+
+```bash
+git add .
+git commit -m "chore(console): add project notes"
+git push
+```
+
+Check your GitHub repository — you should see the new commit in the history.
+
+> **origin** is the conventional name for your primary remote. When you clone a repository, Git names the source `origin` automatically.
+""",
+            2,
+            requiresVerification: true,
+            tip: "git push origin main pushes the main branch explicitly — same as git push if you're on main",
+            suggestedCommitMessage: "chore(console): add project notes",
+            commitMessagePattern: @"^chore\(console\):",
+            commitMessageExplanation: "Adding comments is a chore — maintenance that improves readability without adding features.",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git log --oneline"}""")
+            });
+
+        AddQuiz(db, m2l2.Id, new[]
+        {
+            ("What is `origin` in Git?",
+             new[] { "The first commit in the repository", "The default name for the remote repository your local repo is linked to", "The main branch", "The folder where Git stores its data" },
+             1,
+             "`origin` is just a name — a shorthand for the URL of your remote repository. When you clone a repo, Git automatically names the source `origin`."),
+        });
+
+        // ── Module 3: ASP.NET Core Basics ─────────────────────────────────────
+        var mod3 = AddModule(db, curriculum.Id, "ASP.NET Core Basics", 4, isFree: true);
+
+        var m3l1 = AddLesson(db, mod3.Id,
             "Scaffold the API",
             "Create Evently.Api and get your first endpoint returning JSON.",
             """
 # Scaffold the API
 
-The console app was for learning C#. Now we build the real thing — an HTTP API that any client (a browser, the VS Code extension, a mobile app) can talk to.
+The console app was for learning C#. Now you build the actual product — an HTTP API.
 
-## What is ASP.NET Core?
+An API (Application Programming Interface) lets clients — browsers, mobile apps, the VS Code extension — send requests and get responses. Your API will handle:
 
-ASP.NET Core is Microsoft's web framework for C#. It handles HTTP requests and responses. You define **endpoints** that map a URL + HTTP method to a C# function.
+- Creating events
+- Registering for events
+- Fetching event lists
+- Authenticating users
 
+You will build it with **ASP.NET Core Minimal API** — Microsoft's modern approach to building HTTP APIs in C#.
+""",
+            1);
+
+        AddStep(db, m3l1.Id,
+            "Create the project structure",
+            """
 ## Project structure convention
 
-We will keep the solution clean from the start. In the root of your project create a folder called `src` and put the API inside it:
+.NET solutions use a `src/` folder for source projects. This separates source from tests, scripts, and docs.
+
+From your `Evently` folder:
+
+```bash
+mkdir src
+cd src
+dotnet new webapi -n Evently.Api --no-openapi
+cd ..
+```
+
+Your structure is now:
 
 ```
 Evently/
   src/
-    Evently.Api/        ← the API project
+    Evently.Api/
       Program.cs
       Evently.Api.csproj
+  Evently.Console/
+  .gitignore
 ```
 
-## Create the project
+> `--no-openapi` skips the Swagger/OpenAPI setup for now — we'll add it properly later.
+
+Check it builds:
 
 ```bash
-mkdir -p src
-cd src
-dotnet new webapi -n Evently.Api --no-openapi
-cd Evently.Api
-dotnet run
+dotnet build src/Evently.Api
 ```
+""",
+            1,
+            requiresVerification: true,
+            tip: "Always use a src/ folder in .NET solutions — it keeps things clean as the project grows",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Api/Program.cs"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Api"}""")
+            });
 
-Visit `http://localhost:5000` — you will get a 404 which is fine, it means the server is running.
-
+        AddStep(db, m3l1.Id,
+            "Add GET /events endpoint",
+            """
 ## Minimal API
 
-ASP.NET Core 10 uses **Minimal API** — endpoints defined directly in Program.cs without controllers:
+Open `src/Evently.Api/Program.cs`. Replace its contents with:
 
 ```csharp
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+
 app.MapGet("/events", () =>
 {
     return new[]
@@ -364,145 +1069,195 @@ app.MapGet("/events", () =>
         new { Id = Guid.NewGuid(), Name = "VS Code day", Capacity = 100 },
     };
 });
+
+app.Run();
 ```
 
-The `.MapGet` registers a handler for `GET /events`. The return value is automatically serialized to JSON.
+Run it:
 
-## Your task
+```bash
+dotnet run --project src/Evently.Api
+```
 
-Create `src/Evently.Api` using the command above. Add a `GET /events` endpoint that returns a hardcoded list of 2 events as JSON. Run it and confirm you see JSON at `http://localhost:5000/events`.
+Open a browser and go to `http://localhost:5000/events`. You should see JSON.
+
+---
+
+**What is happening:**
+- `MapGet("/events", ...)` registers a handler for `GET /events`
+- The return value is automatically serialized to JSON
+- No controllers, no routing config — just a function mapped to a URL
+
+> This is **Minimal API** — introduced in .NET 6. It is now the preferred way to build APIs in C#.
 """,
-            1);
-
-        AddTask(db, l4.Id,
-            "Create Evently.Api and add GET /events",
-            "Run `dotnet new webapi -n Evently.Api --no-openapi` inside a src/ folder. Add a MapGet(\"/events\") endpoint that returns a hardcoded list of 2 events. Run dotnet build to confirm it compiles.",
-            "src/Evently.Api/Program.cs must exist and contain MapGet and /events.",
-            1,
-            "chore(api): scaffold Evently.Api",
-            @"^chore\(api\):",
-            "Use `chore` for scaffolding and setup.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Api/Program.cs""}"),
-                Check(VerificationCheckType.CommandSucceeds, @"{""command"":""dotnet build"",""workingDirectory"":""src/Evently.Api""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""MapGet""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""/events""}"),
+            2,
+            requiresVerification: true,
+            tip: "Press Ctrl+C to stop the running server before making changes",
+            suggestedCommitMessage: "feat(api): scaffold Evently.Api with GET /events",
+            commitMessagePattern: @"^feat\(api\):",
+            commitMessageExplanation: "feat = new behaviour. The API and its first endpoint are new functionality.",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"MapGet"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"/events"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Api"}""")
             });
 
-        var l5 = AddLesson(db, mod2.Id,
+        AddQuiz(db, m3l1.Id, new[]
+        {
+            ("What does app.MapGet() do?",
+             new[] { "Creates a database table", "Registers a handler function for HTTP GET requests at a given URL", "Runs the application", "Adds middleware to the pipeline" },
+             1,
+             "MapGet registers a route — when a GET request arrives at the specified path, the provided function runs and its return value becomes the response body."),
+        });
+
+        var m3l2 = AddLesson(db, mod3.Id,
             "Route Parameters and Status Codes",
-            "Add GET /events/{id} with 404 handling and POST /events with 201 Created.",
+            "Add GET /events/{id} with 404 handling and POST /events.",
             """
 # Route Parameters and Status Codes
 
+A real API does more than return a list. It:
+- Returns a **specific** item by ID
+- Tells callers when something **doesn't exist** (404)
+- **Accepts** new data to create resources (POST)
+
+HTTP status codes are how APIs communicate what happened. Using the right code is what separates a professional API from a toy.
+""",
+            2);
+
+        AddStep(db, m3l2.Id,
+            "Add GET /events/{id}",
+            """
 ## Route parameters
 
-A route parameter is a variable part of the URL:
+A route parameter is a variable part of the URL. Wrap it in `{}`:
 
 ```csharp
-app.MapGet("/events/{id}", (Guid id) =>
+app.MapGet("/events/{id:guid}", (Guid id) =>
 {
-    // id is automatically parsed from the URL
-    var found = events.FirstOrDefault(e => e.Id == id);
-    if (found is null)
+    // For now, return a fake event matching the requested ID
+    var fakeEvent = new { Id = id, Name = "dotnet conf", Capacity = 500 };
+
+    if (id == Guid.Empty)
         return Results.NotFound();
-    return Results.Ok(found);
+
+    return Results.Ok(fakeEvent);
 });
 ```
 
-`{id}` in the route becomes a parameter in the handler. ASP.NET Core parses and validates the type automatically — if someone passes a non-GUID, they get a 400 automatically.
+**What's new:**
+- `{id:guid}` — the `:guid` is a **route constraint**. ASP.NET Core validates the value is a GUID before calling your handler. If it's not, it returns 400 automatically.
+- `Results.NotFound()` — returns HTTP 404
+- `Results.Ok(fakeEvent)` — returns HTTP 200 with JSON
 
-## HTTP status codes
+Try it:
+- `GET /events/00000000-0000-0000-0000-000000000000` → 404
+- `GET /events/any-valid-guid` → 200 with event data
+""",
+            1,
+            requiresVerification: true,
+            tip: "Route constraints (:guid, :int, :alpha) validate URL segments automatically",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"Results\\.NotFound"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"\\{id"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Api"}""")
+            });
 
-Status codes tell the client what happened:
-
-| Code | Meaning | When to use |
-|------|---------|-------------|
-| 200 | OK | Successful GET |
-| 201 | Created | Successful POST that created a resource |
-| 400 | Bad Request | Invalid input |
-| 404 | Not Found | Resource does not exist |
-
-Using the right status code is what separates a real API from a toy one.
-
+        AddStep(db, m3l2.Id,
+            "Add POST /events",
+            """
 ## Accepting a request body
 
 ```csharp
 app.MapPost("/events", (CreateEventRequest request) =>
 {
-    // request is deserialized from the JSON body automatically
-    var newEvent = new { Id = Guid.NewGuid(), Name = request.Name };
+    var newEvent = new
+    {
+        Id = Guid.NewGuid(),
+        Name = request.Name,
+        Date = request.Date,
+        Capacity = request.Capacity
+    };
+
     return Results.Created($"/events/{newEvent.Id}", newEvent);
 });
 
 record CreateEventRequest(string Name, DateTime Date, int Capacity);
 ```
 
-## Your task
+**What's new:**
+- `MapPost` handles HTTP POST requests
+- The `request` parameter is automatically deserialized from the JSON body
+- `Results.Created(location, body)` returns HTTP 201 with a `Location` header pointing to the new resource
+- `record` — a C# 9+ type for simple data-carrying objects. Perfect for request/response shapes.
 
-1. Add `GET /events/{id}` — return 404 if not found, 200 with the event if found
-2. Add `POST /events` — accept a JSON body, return 201 Created with the new event
+Test it with a tool like [Bruno](https://usebruno.com) or just curl:
+
+```bash
+curl -X POST http://localhost:5000/events \
+  -H "Content-Type: application/json" \
+  -d '{"name":"my event","date":"2027-06-01","capacity":100}'
+```
 """,
-            2);
-
-        AddTask(db, l5.Id,
-            "Add GET /events/{id} with 404 handling",
-            "Add a MapGet(\"/events/{id:guid}\") endpoint. Return Results.NotFound() if the event is not found, Results.Ok(event) if found.",
-            "Program.cs must contain Results.NotFound.",
-            1,
-            "feat(api): add GET /events/{id} with 404",
-            @"^feat\(api\):",
-            "Use `feat` for new endpoint behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""Results\\.NotFound""}"),
-            });
-
-        AddTask(db, l5.Id,
-            "Add POST /events returning 201 Created",
-            "Add a MapPost(\"/events\") endpoint that accepts a JSON body and returns Results.Created with the new event.",
-            "Program.cs must contain Results.Created and MapPost.",
             2,
-            "feat(api): add POST /events",
-            @"^feat\(api\):",
-            "Use `feat` for new endpoint behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""MapPost""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""Results\\.Created""}"),
+            requiresVerification: true,
+            tip: "Records are immutable by default and have value-based equality — great for DTOs",
+            suggestedCommitMessage: "feat(api): add GET /events/{id} and POST /events",
+            commitMessagePattern: @"^feat\(api\):",
+            commitMessageExplanation: "feat = new endpoints added.",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"MapPost"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"Results\\.Created"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Api"}""")
             });
 
-        // ── Module 3: Domain Layer ────────────────────────────────────────────
-        var mod3 = AddModule(db, curriculum.Id, "Domain Layer", 3);
+        AddQuiz(db, m3l2.Id, new[]
+        {
+            ("What HTTP status code means 'resource was created'?",
+             new[] { "200 OK", "204 No Content", "201 Created", "202 Accepted" },
+             2,
+             "201 Created is the correct status for a successful POST that creates a new resource. It should include a Location header pointing to the new resource's URL."),
+            ("What does a route constraint like {id:guid} do?",
+             new[] { "Generates a GUID automatically", "Validates that the route segment is a valid GUID before the handler runs", "Makes the parameter optional", "Encrypts the ID" },
+             1,
+             "Route constraints validate URL segments. If the value doesn't match the constraint, ASP.NET Core returns 400 Bad Request automatically — your handler never runs."),
+        });
 
-        var l6 = AddLesson(db, mod3.Id,
-            "Clean Architecture — Domain Project",
-            "Create the Domain layer — the heart of Clean Architecture.",
+        // ── Module 4: Clean Architecture ──────────────────────────────────────
+        var mod4 = AddModule(db, curriculum.Id, "Clean Architecture", 5, isFree: false);
+
+        var m4l1 = AddLesson(db, mod4.Id,
+            "The Domain Project",
+            "Create Evently.Domain — the heart of the architecture.",
             """
-# Clean Architecture — Domain Project
+# Clean Architecture
 
-Your API currently has all its logic in Program.cs. This works for a demo but falls apart as the project grows. **Clean Architecture** solves this by separating concerns into layers:
+Your API currently has a problem: all the logic lives in `Program.cs`. As you add more features, that file will become unmaintainable.
 
-```
-Evently.Domain        ← business rules, entities, no dependencies
-Evently.Application   ← use cases, coordinates domain and infrastructure
-Evently.Infrastructure ← database, external services
-Evently.Api           ← HTTP endpoints, thin layer
-```
-
-The key rule: **dependencies only point inward**. The Domain knows nothing about the database or HTTP. This makes it easy to test and change.
-
-## Project structure
+**Clean Architecture** solves this by separating your code into layers, each with a single responsibility:
 
 ```
-src/
-  Evently.Api/
-  Evently.Domain/         ← new project
-    Entities/
-      Event.cs
-    Exceptions/
-      EventFullException.cs
+Evently.Api            HTTP layer — routes, request/response shapes
+Evently.Application    Use cases — commands and queries
+Evently.Infrastructure Database, external services
+Evently.Domain         Business rules — entities and their invariants
 ```
 
-## Create the project
+The critical rule: **dependencies only point inward**. The Domain knows nothing about the database or HTTP. The Application knows about the Domain but not the database. Infrastructure implements interfaces defined by Application.
+
+This makes your code:
+- **Testable** — test business logic without a database
+- **Maintainable** — change infrastructure without touching business rules
+- **Clear** — every file has an obvious home
+
+You will build these layers one by one, starting with the innermost: **Domain**.
+""",
+            1);
+
+        AddStep(db, m4l1.Id,
+            "Create Evently.Domain",
+            """
+## Create the class library
 
 ```bash
 cd src
@@ -511,27 +1266,67 @@ cd Evently.Domain
 rm Class1.cs
 mkdir Entities
 mkdir Exceptions
+cd ../..
 ```
 
+Your structure:
+
+```
+src/
+  Evently.Api/
+  Evently.Domain/
+    Entities/
+    Exceptions/
+    Evently.Domain.csproj
+```
+
+> `classlib` creates a class library — a project with no entry point (no `Main` method). It compiles to a `.dll` that other projects reference.
+
+Build it:
+
+```bash
+dotnet build src/Evently.Domain
+```
+""",
+            1,
+            requiresVerification: true,
+            tip: "Class libraries are the building blocks of .NET solutions — they compile to DLLs that other projects reference",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Domain/Evently.Domain.csproj"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Domain"}""")
+            });
+
+        AddStep(db, m4l1.Id,
+            "Create the Event entity",
+            """
 ## Domain entities
 
-Domain entities enforce business rules. The `Event` entity should own its data and enforce its own invariants:
+A domain entity enforces business rules. It is not a bag of data — it is an object with **invariants** (rules that are always true).
+
+Create `src/Evently.Domain/Entities/Event.cs`:
 
 ```csharp
+namespace Evently.Domain.Entities;
+
 public sealed class Event
 {
     public Guid Id { get; private set; }
     public string Name { get; private set; }
-    public DateTime Date { get; private set; }
+    public string Description { get; private set; }
+    public DateTime StartsAt { get; private set; }
     public int Capacity { get; private set; }
 
-    private Event() { Name = string.Empty; }  // required by EF Core later
+    private readonly List<Registration> _registrations = [];
+    public IReadOnlyList<Registration> Registrations => _registrations.AsReadOnly();
 
-    public static Event Create(string name, DateTime date, int capacity)
+    private Event() { Name = string.Empty; Description = string.Empty; }
+
+    public static Event Create(string name, string description, DateTime startsAt, int capacity)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (date <= DateTime.UtcNow)
-            throw new ArgumentException("Event date must be in the future.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        if (startsAt <= DateTime.UtcNow)
+            throw new ArgumentException("Event must start in the future.");
         if (capacity < 1)
             throw new ArgumentException("Capacity must be at least 1.");
 
@@ -539,64 +1334,68 @@ public sealed class Event
         {
             Id = Guid.NewGuid(),
             Name = name,
-            Date = date,
+            Description = description,
+            StartsAt = startsAt,
             Capacity = capacity
+        };
+    }
+
+    public void Register(Guid attendeeId)
+    {
+        if (_registrations.Count >= Capacity)
+            throw new Exceptions.EventFullException(Id);
+
+        _registrations.Add(Registration.Create(Id, attendeeId));
+    }
+}
+```
+""",
+            2,
+            requiresVerification: true,
+            tip: "The private EF Core constructor (private Event()) is required for EF to materialize entities from the database",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Domain/Entities/Event.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Domain/Entities/Event.cs","pattern":"private set"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Domain/Entities/Event.cs","pattern":"public static Event Create"}""")
+            });
+
+        AddStep(db, m4l1.Id,
+            "Add Registration entity and domain exceptions",
+            """
+## Registration entity
+
+Create `src/Evently.Domain/Entities/Registration.cs`:
+
+```csharp
+namespace Evently.Domain.Entities;
+
+public sealed class Registration
+{
+    public Guid Id { get; private set; }
+    public Guid EventId { get; private set; }
+    public Guid AttendeeId { get; private set; }
+    public DateTimeOffset RegisteredAt { get; private set; }
+
+    private Registration() { }
+
+    internal static Registration Create(Guid eventId, Guid attendeeId)
+    {
+        return new Registration
+        {
+            Id = Guid.NewGuid(),
+            EventId = eventId,
+            AttendeeId = attendeeId,
+            RegisteredAt = DateTimeOffset.UtcNow
         };
     }
 }
 ```
 
-Note: `sealed` prevents inheritance. Domain entities are rarely subclassed.
+> `internal` means the method is only accessible within the same project. `Registration.Create` is `internal` because only `Event.Register` should create registrations — not outside callers.
 
-## Your task
+## Domain exceptions
 
-Create `src/Evently.Domain` as a class library. Inside `Entities/` create `Event.cs` with the entity above. The class must use private setters and a static `Create` factory method.
-""",
-            1);
-
-        AddTask(db, l6.Id,
-            "Create Evently.Domain project and Event entity",
-            "Run `dotnet new classlib -n Evently.Domain` inside src/. Create src/Evently.Domain/Entities/Event.cs with private setters and a static Create factory method.",
-            "src/Evently.Domain/Entities/Event.cs must exist with private setters and a Create method.",
-            1,
-            "chore(domain): add Evently.Domain project",
-            @"^chore\(domain\):",
-            "Use `chore` for project scaffolding.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Domain/Evently.Domain.csproj""}"),
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Domain/Entities/Event.cs""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Domain/Entities/Event.cs"",""pattern"":""private set""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Domain/Entities/Event.cs"",""pattern"":""public static Event Create""}"),
-            });
-
-        AddTask(db, l6.Id,
-            "Add Registration entity and enforce capacity",
-            "Create src/Evently.Domain/Entities/Registration.cs with AttendeeId, EventId, RegisteredAt. Add a Register(Guid attendeeId) method to Event that creates a Registration and throws EventFullException when capacity is reached.",
-            "Registration.cs must exist and Event.cs must contain a Register method.",
-            2,
-            "feat(domain): add Registration entity and capacity enforcement",
-            @"^feat\(domain\):",
-            "Use `feat` for new domain behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Domain/Entities/Registration.cs""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Domain/Entities/Event.cs"",""pattern"":""void Register""}"),
-            });
-
-        var l7 = AddLesson(db, mod3.Id,
-            "Domain Exceptions",
-            "Replace generic exceptions with typed domain exceptions.",
-            """
-# Domain Exceptions
-
-Using `throw new Exception("Event is full")` is weak. The caller has to parse the message string to know what went wrong. **Typed exceptions** let callers catch exactly what they need:
-
-```csharp
-try { ev.Register(attendeeId); }
-catch (EventFullException) { return Results.Conflict("Event is full"); }
-catch (EventNotFoundException) { return Results.NotFound(); }
-```
-
-## Creating a domain exception
+Create `src/Evently.Domain/Exceptions/EventFullException.cs`:
 
 ```csharp
 namespace Evently.Domain.Exceptions;
@@ -608,81 +1407,152 @@ public sealed class EventFullException : Exception
 }
 ```
 
-## Project structure
+Create `src/Evently.Domain/Exceptions/EventNotFoundException.cs`:
 
+```csharp
+namespace Evently.Domain.Exceptions;
+
+public sealed class EventNotFoundException : Exception
+{
+    public EventNotFoundException(Guid eventId)
+        : base($"Event {eventId} was not found.") { }
+}
 ```
-src/Evently.Domain/
-  Entities/
-    Event.cs
-    Registration.cs
-  Exceptions/             ← new folder
-    EventFullException.cs
-    EventNotFoundException.cs
+
+Build:
+
+```bash
+dotnet build src/Evently.Domain
 ```
-
-## Your task
-
-Create `src/Evently.Domain/Exceptions/EventFullException.cs` and `EventNotFoundException.cs`. Update `Event.Register` to throw `EventFullException` instead of `InvalidOperationException`.
 """,
-            2);
-
-        AddTask(db, l7.Id,
-            "Create typed domain exceptions",
-            "Create src/Evently.Domain/Exceptions/EventFullException.cs and EventNotFoundException.cs. Each must inherit from Exception and have a constructor that accepts the event ID.",
-            "EventFullException.cs and EventNotFoundException.cs must exist.",
-            1,
-            "feat(domain): add typed domain exceptions",
-            @"^feat\(domain\):",
-            "Use `feat` for new domain behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Domain/Exceptions/EventFullException.cs""}"),
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Domain/Exceptions/EventNotFoundException.cs""}"),
+            3,
+            requiresVerification: true,
+            tip: "internal access modifier restricts visibility to the current assembly — useful for domain internals",
+            suggestedCommitMessage: "feat(domain): add Event, Registration entities and domain exceptions",
+            commitMessagePattern: @"^feat\(domain\):",
+            commitMessageExplanation: "feat = new domain model. scope = domain. This is a major step.",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Domain/Entities/Registration.cs"}"""),
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Domain/Exceptions/EventFullException.cs"}"""),
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Domain/Exceptions/EventNotFoundException.cs"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Domain"}""")
             });
 
-        // ── Module 4: EF Core + PostgreSQL ────────────────────────────────────
-        var mod4 = AddModule(db, curriculum.Id, "EF Core + PostgreSQL", 4);
+        AddQuiz(db, m4l1.Id, new[]
+        {
+            ("In Clean Architecture, which layer should know about the database?",
+             new[] { "Domain", "Application", "Infrastructure", "All of them" },
+             2,
+             "Only Infrastructure knows about the database. Domain and Application are database-agnostic. This means you can swap out PostgreSQL for another database without touching business logic."),
+            ("Why are domain exceptions better than generic exceptions?",
+             new[] { "They are faster", "They let callers catch specific failure types and respond appropriately", "They have better error messages", "They are required by the .NET framework" },
+             1,
+             "With typed exceptions, the API layer can catch EventFullException and return 409 Conflict, while catching EventNotFoundException and returning 404 Not Found — different responses for different failures."),
+        });
 
-        var l8 = AddLesson(db, mod4.Id,
-            "Infrastructure Project and DbContext",
-            "Create the Infrastructure layer and connect to a real PostgreSQL database.",
+        // ── Module 5: EF Core + PostgreSQL ────────────────────────────────────
+        var mod5 = AddModule(db, curriculum.Id, "EF Core + PostgreSQL", 6, isFree: false);
+
+        var m5l1 = AddLesson(db, mod5.Id,
+            "Infrastructure and DbContext",
+            "Create the data layer and connect to a real PostgreSQL database.",
             """
-# Infrastructure Project and DbContext
+# EF Core + PostgreSQL
 
-Your domain entities live in memory. Now we persist them to a real **PostgreSQL** database using **Entity Framework Core** (EF Core) — Microsoft's ORM for .NET.
+Your domain entities exist in memory. Every time the program restarts, all data is lost.
 
-## What is an ORM?
+**Entity Framework Core** (EF Core) is .NET's ORM — it maps your C# classes to database tables and handles SQL generation. You write C#, EF Core generates the SQL.
 
-An ORM (Object-Relational Mapper) maps C# classes to database tables. Instead of writing SQL, you work with C# objects and EF Core generates the SQL for you.
+**PostgreSQL** is the database. It is open source, battle-tested, and free.
 
-## Project structure
+You are going to:
+1. Run PostgreSQL locally with Docker
+2. Create the Infrastructure project
+3. Configure EF Core to map your entities
+4. Run a migration to create the tables
+""",
+            1);
 
+        AddStep(db, m5l1.Id,
+            "Start PostgreSQL with Docker",
+            """
+## Run Postgres locally
+
+You need Docker installed. If you don't have it: [docker.com/get-started](https://docker.com/get-started).
+
+Run this command:
+
+```bash
+docker run -d \
+  --name evently-db \
+  -e POSTGRES_DB=evently \
+  -e POSTGRES_USER=evently \
+  -e POSTGRES_PASSWORD=evently \
+  -p 5432:5432 \
+  postgres:16-alpine
 ```
-src/
-  Evently.Infrastructure/     ← new project
-    Persistence/
-      AppDbContext.cs
-      Migrations/             ← generated by EF Core
+
+Verify it's running:
+
+```bash
+docker ps
 ```
 
-## Create the project
+You should see `evently-db` in the list with status `Up`.
+
+> **Why Docker?** It runs Postgres in an isolated container — no installation, no conflicts with other software. Stop it with `docker stop evently-db`, start it again with `docker start evently-db`.
+""",
+            1,
+            requiresVerification: true,
+            tip: "postgres:16-alpine is a minimal Postgres image — fast to download, small footprint",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"docker ps"}""")
+            });
+
+        AddStep(db, m5l1.Id,
+            "Create Evently.Infrastructure",
+            """
+## Create the Infrastructure project
 
 ```bash
 cd src
 dotnet new classlib -n Evently.Infrastructure
 cd Evently.Infrastructure
 rm Class1.cs
-mkdir -p Persistence
+mkdir -p Persistence/EntityConfigurations
+mkdir -p Persistence/Migrations
+
 dotnet add package Npgsql.EntityFrameworkCore.PostgreSQL
 dotnet add package Microsoft.EntityFrameworkCore.Design
+dotnet add reference ../Evently.Domain/Evently.Domain.csproj
+cd ../..
 ```
 
-## Add the project reference
+Project structure:
 
-```bash
-dotnet add Evently.Infrastructure.csproj reference ../Evently.Domain/Evently.Domain.csproj
 ```
+src/Evently.Infrastructure/
+  Persistence/
+    EntityConfigurations/
+    Migrations/
+    AppDbContext.cs
+  Evently.Infrastructure.csproj
+```
+""",
+            2,
+            requiresVerification: true,
+            tip: "Microsoft.EntityFrameworkCore.Design is a build-time package — it enables the dotnet ef CLI tools",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Infrastructure/Evently.Infrastructure.csproj"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Infrastructure"}""")
+            });
 
-## Create AppDbContext
+        AddStep(db, m5l1.Id,
+            "Create AppDbContext",
+            """
+## The DbContext
+
+Create `src/Evently.Infrastructure/Persistence/AppDbContext.cs`:
 
 ```csharp
 using Evently.Domain.Entities;
@@ -694,23 +1564,41 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 {
     public DbSet<Event> Events => Set<Event>();
     public DbSet<Registration> Registrations => Set<Registration>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
 }
 ```
 
-## Create the migration
+**What is a DbContext?**
+- It is your gateway to the database
+- Each `DbSet<T>` represents a table
+- `OnModelCreating` is where you configure the schema
 
-First start a local Postgres instance:
+**Primary constructor syntax** (`(DbContextOptions<AppDbContext> options)`) is C# 12 — it eliminates boilerplate constructor code.
+""",
+            3,
+            requiresVerification: true,
+            tip: "ApplyConfigurationsFromAssembly scans for all IEntityTypeConfiguration<T> implementations automatically",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Infrastructure/Persistence/AppDbContext.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Infrastructure/Persistence/AppDbContext.cs","pattern":"DbSet<Event>"}""")
+            });
+
+        AddStep(db, m5l1.Id,
+            "Run the first migration",
+            """
+## Create the database schema
+
+First, add a reference from `Evently.Api` to `Evently.Infrastructure`:
 
 ```bash
-docker run -d --name evently-db \
-  -e POSTGRES_DB=evently \
-  -e POSTGRES_USER=evently \
-  -e POSTGRES_PASSWORD=evently \
-  -p 5432:5432 \
-  postgres:16-alpine
+dotnet add src/Evently.Api reference src/Evently.Infrastructure
 ```
 
-Then set your connection string and run the migration:
+Then run the migration:
 
 ```bash
 export EVENTLY_DB="Host=localhost;Port=5432;Database=evently;Username=evently;Password=evently"
@@ -721,334 +1609,311 @@ dotnet ef migrations add InitialSchema \
   --output-dir Persistence/Migrations
 ```
 
-## Your task
+> **What just happened?** EF Core inspected your DbContext and entities, then generated C# code that creates the matching database tables. The migration file lives in `Persistence/Migrations/`.
 
-Create `src/Evently.Infrastructure`, add `AppDbContext` with `DbSet<Event>` and `DbSet<Registration>`, and run the migration command above.
+Apply it to the database:
+
+```bash
+dotnet ef database update \
+  --project src/Evently.Infrastructure \
+  --startup-project src/Evently.Api
+```
+
+The tables now exist in Postgres.
+""",
+            4,
+            requiresVerification: true,
+            tip: "Always commit migration files — they are part of your codebase, not generated output",
+            suggestedCommitMessage: "chore(infra): add Infrastructure project with EF Core and initial migration",
+            commitMessagePattern: @"^chore\(infra\):",
+            commitMessageExplanation: "chore = setup work. infra = scope. The infrastructure layer is scaffolding, not a feature.",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Infrastructure/Persistence/Migrations"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Infrastructure"}""")
+            });
+
+        AddQuiz(db, m5l1.Id, new[]
+        {
+            ("What does `dotnet ef migrations add` do?",
+             new[] { "Applies pending migrations to the database", "Generates C# code describing the schema changes needed", "Creates the database", "Installs EF Core" },
+             1,
+             "Migrations add generates a C# file that describes how to change the database schema to match your current model. `database update` then applies those changes."),
+            ("Why should migration files be committed to source control?",
+             new[] { "They are too large to regenerate", "They define the database schema history and other developers need them to set up their local databases", "EF Core requires them in source control", "They contain database credentials" },
+             1,
+             "Migration files are your database changelog. Any developer cloning the repo runs `dotnet ef database update` and gets an identical database. Without committed migrations, every developer would need to manually recreate the schema."),
+        });
+
+        // ── Module 6: Application Layer + CQRS ───────────────────────────────
+        var mod6 = AddModule(db, curriculum.Id, "Application Layer and CQRS", 7, isFree: false);
+
+        var m6l1 = AddLesson(db, mod6.Id,
+            "MediatR and Commands",
+            "Move business logic out of endpoints into handlers.",
+            """
+# Application Layer and CQRS
+
+Your endpoints currently do too much — they validate input, run business logic, and talk to the database. This is the **fat controller** problem. As the project grows, it becomes impossible to test and maintain.
+
+**CQRS** (Command Query Responsibility Segregation) is the solution. It separates:
+- **Commands** — operations that change state (`CreateEvent`, `RegisterForEvent`)
+- **Queries** — operations that read state (`GetEvents`, `GetEventById`)
+
+**MediatR** routes commands and queries to their handlers. Each handler has one job.
+
+The result: endpoints become thin wrappers that say "here is some input, give me a result." All the logic lives in handlers that you can test independently.
 """,
             1);
 
-        AddTask(db, l8.Id,
-            "Create Evently.Infrastructure and AppDbContext",
-            "Run `dotnet new classlib -n Evently.Infrastructure` inside src/. Create src/Evently.Infrastructure/Persistence/AppDbContext.cs with DbSet<Event> and DbSet<Registration>. Add the Npgsql EF Core package.",
-            "AppDbContext.cs must exist with a DbSet<Event> property.",
-            1,
-            "chore(infra): add Infrastructure project and AppDbContext",
-            @"^chore\(infra\):",
-            "Use `chore` for infrastructure scaffolding.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Infrastructure/Persistence/AppDbContext.cs""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Infrastructure/Persistence/AppDbContext.cs"",""pattern"":""DbSet<Event>""}"),
-            });
-
-        AddTask(db, l8.Id,
-            "Create the initial EF Core migration",
-            "With Docker running, run `dotnet ef migrations add InitialSchema` targeting Evently.Infrastructure. A Migrations folder must be created.",
-            "The Migrations folder must exist inside Evently.Infrastructure.",
-            2,
-            "chore(infra): add initial EF Core migration",
-            @"^chore\(infra\):",
-            "Use `chore` for database scaffolding.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Infrastructure/Persistence/Migrations""}"),
-            });
-
-        var l9 = AddLesson(db, mod4.Id,
-            "Filtering and Pagination",
-            "Add query parameters to GET /events for filtering and pagination.",
+        AddStep(db, m6l1.Id,
+            "Create Evently.Application",
             """
-# Filtering and Pagination
-
-A real API never returns every record unfiltered. It supports **filtering** (narrow the results) and **pagination** (return a page at a time).
-
-## Query parameters
-
-```
-GET /events?page=1&pageSize=10&search=dotnet
-```
-
-In Minimal API:
-
-```csharp
-app.MapGet("/events", async (
-    AppDbContext db,
-    int page = 1,
-    int pageSize = 10,
-    string? search = null) =>
-{
-    var query = db.Events.AsQueryable();
-
-    if (!string.IsNullOrEmpty(search))
-        query = query.Where(e => e.Name.Contains(search));
-
-    var total = await query.CountAsync();
-
-    var items = await query
-        .OrderBy(e => e.Date)
-        .Skip((page - 1) * pageSize)
-        .Take(pageSize)
-        .ToListAsync();
-
-    return Results.Ok(new { total, page, pageSize, items });
-});
-```
-
-## Why pagination matters
-
-If you have 10,000 events and return all of them in one request, you will:
-- Slow down the database
-- Slow down the network
-- Crash the client
-
-Pagination is not optional in production.
-
-## Your task
-
-Update `GET /events` to accept `page`, `pageSize`, and optional `search` query parameters. Return a paged result object with `total`, `page`, `pageSize`, and `items`.
-""",
-            2);
-
-        AddTask(db, l9.Id,
-            "Add pagination to GET /events",
-            "Update GET /events to accept page (default 1), pageSize (default 10), and optional search query parameters. Return a JSON object with total, page, pageSize, and items.",
-            "Program.cs must reference pageSize.",
-            1,
-            "feat(api): paginate GET /events",
-            @"^feat\(api\):",
-            "Use `feat` for new API behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""pageSize""}"),
-            });
-
-        // ── Module 5: Application Layer + CQRS ───────────────────────────────
-        var mod5 = AddModule(db, curriculum.Id, "Application Layer and CQRS", 5);
-
-        var l10 = AddLesson(db, mod5.Id,
-            "MediatR and Commands",
-            "Add the Application layer and move business logic out of endpoints into MediatR command handlers.",
-            """
-# MediatR and Commands
-
-Your endpoints currently do too much — they validate input, run business logic, and talk to the database. This is hard to test and hard to maintain.
-
-**CQRS** (Command Query Responsibility Segregation) separates:
-- **Commands** — change state (`CreateEvent`, `RegisterForEvent`)
-- **Queries** — read state (`GetEvents`, `GetEventById`)
-
-**MediatR** is the library that routes commands and queries to their handlers.
-
-## Project structure
-
-```
-src/
-  Evently.Application/         ← new project
-    Events/
-      CreateEventCommand.cs
-      CreateEventCommandHandler.cs
-      CreateEventCommandValidator.cs
-    Common/
-      Behaviors/
-        ValidationBehavior.cs
-```
-
-## Create the project
+## Create the Application project
 
 ```bash
 cd src
 dotnet new classlib -n Evently.Application
 cd Evently.Application
 rm Class1.cs
+mkdir -p Events
+mkdir -p Registrations
+mkdir -p Common/Behaviors
+
 dotnet add package MediatR
 dotnet add package FluentValidation
 dotnet add package FluentValidation.DependencyInjectionExtensions
 dotnet add reference ../Evently.Domain/Evently.Domain.csproj
+cd ../..
 ```
 
-## A command and its handler
+Add a reference from Infrastructure to Application:
+
+```bash
+dotnet add src/Evently.Infrastructure reference src/Evently.Application
+```
+
+And from Api to Application:
+
+```bash
+dotnet add src/Evently.Api reference src/Evently.Application
+```
+""",
+            1,
+            requiresVerification: true,
+            tip: "MediatR decouples the caller from the handler — the caller doesn't know which class handles its request",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Application/Evently.Application.csproj"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Application"}""")
+            });
+
+        AddStep(db, m6l1.Id,
+            "Add CreateEventCommand",
+            """
+## Your first command
+
+Create `src/Evently.Application/Events/CreateEventCommand.cs`:
 
 ```csharp
-// CreateEventCommand.cs
-public record CreateEventCommand(string Name, DateTime Date, int Capacity) : IRequest<Guid>;
+using MediatR;
 
-// CreateEventCommandHandler.cs
+namespace Evently.Application.Events;
+
+public record CreateEventCommand(
+    string Name,
+    string Description,
+    DateTime StartsAt,
+    int Capacity) : IRequest<Guid>;
+
 public sealed class CreateEventCommandHandler(AppDbContext db)
     : IRequestHandler<CreateEventCommand, Guid>
 {
     public async Task<Guid> Handle(CreateEventCommand request, CancellationToken ct)
     {
-        var ev = Event.Create(request.Name, request.Date, request.Capacity);
+        var ev = Event.Create(
+            request.Name,
+            request.Description,
+            request.StartsAt,
+            request.Capacity);
+
         db.Events.Add(ev);
         await db.SaveChangesAsync(ct);
+
         return ev.Id;
     }
 }
 ```
 
-## Your task
+**Breaking it down:**
+- `record` — the command is immutable data
+- `: IRequest<Guid>` — this command returns a `Guid` (the new event's ID)
+- The handler receives the command and does the work
+- `AppDbContext` is injected via the constructor — the DI container provides it
 
-Create `src/Evently.Application`. Add `CreateEventCommand` and its handler. The handler must call `Event.Create` and persist to the database.
+> **Why records for commands?** Records are immutable and have value-based equality — two commands with the same data are equal. They are also concise. Perfect for simple data-carrying types.
 """,
-            1);
-
-        AddTask(db, l10.Id,
-            "Create Evently.Application and CreateEventCommand",
-            "Run `dotnet new classlib -n Evently.Application`. Add MediatR and FluentValidation packages. Create src/Evently.Application/Events/CreateEventCommand.cs implementing IRequest<Guid> and its handler.",
-            "CreateEventCommand.cs must exist and implement IRequest.",
-            1,
-            "feat(app): add CreateEventCommand",
-            @"^feat\(app\):",
-            "Use `feat` for new application behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Application/Events/CreateEventCommand.cs""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Application/Events/CreateEventCommand.cs"",""pattern"":""IRequest""}"),
-            });
-
-        AddTask(db, l10.Id,
-            "Add FluentValidation pipeline behavior",
-            "Create src/Evently.Application/Common/Behaviors/ValidationBehavior.cs implementing IPipelineBehavior<TRequest,TResponse>. Add a validator for CreateEventCommand that requires Name and validates Date is in the future.",
-            "ValidationBehavior.cs must exist.",
             2,
-            "feat(app): add validation pipeline",
-            @"^feat\(app\):",
-            "Use `feat` for new application behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Application/Common/Behaviors/ValidationBehavior.cs""}"),
+            requiresVerification: true,
+            tip: "IRequest<T> means 'this request returns T'. IRequest (no T) means 'this request returns nothing'",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Application/Events/CreateEventCommand.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Application/Events/CreateEventCommand.cs","pattern":"IRequest"}""")
             });
 
-        var l11 = AddLesson(db, mod5.Id,
-            "Queries and Registration",
-            "Add queries for fetching events and implement the full registration flow.",
+        AddStep(db, m6l1.Id,
+            "Add FluentValidation pipeline",
             """
-# Queries and Registration
+## Validate before the handler runs
 
-Commands change state. Queries read it. The pattern is identical — a record implementing `IRequest<TResult>` and a handler.
-
-## A query
+Create `src/Evently.Application/Common/Behaviors/ValidationBehavior.cs`:
 
 ```csharp
-// GetEventsQuery.cs
-public record GetEventsQuery(int Page, int PageSize, string? Search)
-    : IRequest<PagedResult<EventDto>>;
+using FluentValidation;
+using MediatR;
 
-public record EventDto(Guid Id, string Name, DateTime Date, int Capacity, int Registrations);
-public record PagedResult<T>(int Total, int Page, int PageSize, IReadOnlyList<T> Items);
-```
+namespace Evently.Application.Common.Behaviors;
 
-## Project structure
-
-```
-src/Evently.Application/
-  Events/
-    CreateEventCommand.cs
-    CreateEventCommandHandler.cs
-    GetEventsQuery.cs               ← new
-    GetEventsQueryHandler.cs        ← new
-    GetEventByIdQuery.cs            ← new
-    GetEventByIdQueryHandler.cs     ← new
-  Registrations/
-    RegisterForEventCommand.cs      ← new
-    RegisterForEventCommandHandler.cs ← new
-```
-
-## Registration command
-
-The registration handler must:
-1. Load the event from the database
-2. Call `event.Register(attendeeId)` — the domain enforces capacity
-3. Persist the registration
-
-```csharp
-public sealed class RegisterForEventCommandHandler(AppDbContext db)
-    : IRequestHandler<RegisterForEventCommand, Guid>
+public sealed class ValidationBehavior<TRequest, TResponse>(
+    IEnumerable<IValidator<TRequest>> validators)
+    : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : notnull
 {
-    public async Task<Guid> Handle(RegisterForEventCommand request, CancellationToken ct)
+    public async Task<TResponse> Handle(
+        TRequest request,
+        RequestHandlerDelegate<TResponse> next,
+        CancellationToken ct)
     {
-        var ev = await db.Events
-            .Include(e => e.Registrations)
-            .FirstOrDefaultAsync(e => e.Id == request.EventId, ct)
-            ?? throw new EventNotFoundException(request.EventId);
+        if (!validators.Any())
+            return await next(ct);
 
-        ev.Register(request.AttendeeId);
-        await db.SaveChangesAsync(ct);
+        var context = new ValidationContext<TRequest>(request);
+        var failures = validators
+            .Select(v => v.Validate(context))
+            .SelectMany(r => r.Errors)
+            .Where(f => f is not null)
+            .ToList();
 
-        return ev.Registrations.Last().Id;
+        if (failures.Count != 0)
+            throw new ValidationException(failures);
+
+        return await next(ct);
     }
 }
 ```
 
-## Your task
-
-Create `GetEventsQuery`, `GetEventByIdQuery`, and `RegisterForEventCommand` with their handlers. Wire them to the API endpoints replacing the in-memory data.
-""",
-            2);
-
-        AddTask(db, l11.Id,
-            "Add GetEventsQuery and GetEventByIdQuery",
-            "Create src/Evently.Application/Events/GetEventsQuery.cs and GetEventByIdQuery.cs with their handlers. Wire GET /events and GET /events/{id} to use them via ISender.",
-            "GetEventsQuery.cs must exist.",
-            1,
-            "feat(app): add event queries",
-            @"^feat\(app\):",
-            "Use `feat` for new application behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Application/Events/GetEventsQuery.cs""}"),
-            });
-
-        AddTask(db, l11.Id,
-            "Add RegisterForEventCommand",
-            "Create src/Evently.Application/Registrations/RegisterForEventCommand.cs and its handler. The handler must load the event, call ev.Register(), and persist to the database.",
-            "RegisterForEventCommand.cs must exist.",
-            2,
-            "feat(app): add RegisterForEventCommand",
-            @"^feat\(app\):",
-            "Use `feat` for new application behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Application/Registrations/RegisterForEventCommand.cs""}"),
-            });
-
-        // ── Module 6: Auth ────────────────────────────────────────────────────
-        var mod6 = AddModule(db, curriculum.Id, "Authentication with JWT", 6);
-
-        var l12 = AddLesson(db, mod6.Id,
-            "Users and Password Hashing",
-            "Add a User entity and implement secure password hashing with BCrypt.",
-            """
-# Users and Password Hashing
-
-## Never store plain text passwords
-
-If your database leaks and passwords are plain text, every user is compromised. Always hash passwords before storing them.
-
-**BCrypt** is the standard for password hashing. It is slow by design — making brute-force attacks impractical.
-
-```bash
-cd src/Evently.Application
-dotnet add package BCrypt.Net-Next
-```
-
-## User entity
+Add a validator for `CreateEventCommand`:
 
 ```csharp
-// src/Evently.Domain/Entities/User.cs
+// src/Evently.Application/Events/CreateEventCommandValidator.cs
+using FluentValidation;
+
+namespace Evently.Application.Events;
+
+public sealed class CreateEventCommandValidator : AbstractValidator<CreateEventCommand>
+{
+    public CreateEventCommandValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Description).NotEmpty();
+        RuleFor(x => x.StartsAt).GreaterThan(DateTime.UtcNow);
+        RuleFor(x => x.Capacity).GreaterThan(0);
+    }
+}
+```
+
+Build:
+
+```bash
+dotnet build src/Evently.Application
+```
+""",
+            3,
+            requiresVerification: true,
+            tip: "Pipeline behaviors run before every handler — validation, logging, and transaction management all go here",
+            suggestedCommitMessage: "feat(app): add Application layer with CreateEventCommand and validation pipeline",
+            commitMessagePattern: @"^feat\(app\):",
+            commitMessageExplanation: "feat = new functionality. app = Application layer scope.",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Application/Common/Behaviors/ValidationBehavior.cs"}"""),
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Application/Events/CreateEventCommand.cs"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Application"}""")
+            });
+
+        AddQuiz(db, m6l1.Id, new[]
+        {
+            ("What is the difference between a Command and a Query in CQRS?",
+             new[] { "Commands are faster than queries", "Commands change state, queries read state", "Commands use SQL, queries use LINQ", "There is no difference — it is just naming" },
+             1,
+             "CQRS separates write operations (Commands) from read operations (Queries). Commands return minimal data (maybe an ID). Queries return data but never change anything. This separation makes intent clear and each handler simpler."),
+            ("What does the ValidationBehavior do?",
+             new[] { "Validates the database connection", "Runs FluentValidation validators before the command handler executes", "Validates HTTP request headers", "Checks JWT tokens" },
+             1,
+             "The ValidationBehavior is a MediatR pipeline behavior — it intercepts every request before the handler runs. If validation fails, it throws a ValidationException and the handler never executes."),
+        });
+
+        // ── Module 7: Authentication ──────────────────────────────────────────
+        var mod7 = AddModule(db, curriculum.Id, "Authentication with JWT", 8, isFree: false);
+
+        var m7l1 = AddLesson(db, mod7.Id,
+            "Users and Password Hashing",
+            "Add a User entity and implement secure password storage.",
+            """
+# Authentication with JWT
+
+Every real application needs to know who is making a request. **Authentication** answers: who are you?
+
+You are going to build authentication from scratch:
+1. User entity with securely hashed passwords
+2. Register and login commands
+3. JWT (JSON Web Token) issuance
+4. Middleware that validates JWTs on protected endpoints
+
+Building it from scratch means you understand every piece — not just how to wire up a library.
+""",
+            1);
+
+        AddStep(db, m7l1.Id,
+            "Create the User entity",
+            """
+## Never store plain text passwords
+
+If your database leaks and passwords are plain text, every user is compromised. You must hash them.
+
+**BCrypt** is the standard for password hashing in .NET. It is deliberately slow (adjustable work factor), making brute-force attacks impractical.
+
+Add the package:
+
+```bash
+dotnet add src/Evently.Domain package BCrypt.Net-Next
+```
+
+Create `src/Evently.Domain/Entities/User.cs`:
+
+```csharp
+namespace Evently.Domain.Entities;
+
 public sealed class User
 {
     public Guid Id { get; private set; }
     public string Email { get; private set; }
     public string PasswordHash { get; private set; }
     public string DisplayName { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
 
     private User() { Email = string.Empty; PasswordHash = string.Empty; DisplayName = string.Empty; }
 
-    public static User Create(string email, string plainPassword, string displayName)
+    public static User Register(string email, string plainPassword, string displayName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
         ArgumentException.ThrowIfNullOrWhiteSpace(plainPassword);
+        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
 
         return new User
         {
             Id = Guid.NewGuid(),
-            Email = email.ToLowerInvariant(),
+            Email = email.ToLowerInvariant().Trim(),
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(plainPassword),
-            DisplayName = displayName
+            DisplayName = displayName,
+            CreatedAt = DateTimeOffset.UtcNow
         };
     }
 
@@ -1057,79 +1922,108 @@ public sealed class User
 }
 ```
 
-## Project structure
-
-```
-src/Evently.Domain/
-  Entities/
-    Event.cs
-    Registration.cs
-    User.cs           ← new
-src/Evently.Application/
-  Auth/
-    RegisterUserCommand.cs    ← new
-    LoginCommand.cs           ← new
-```
-
-## Your task
-
-Create `User.cs` in Evently.Domain. Create `RegisterUserCommand` and `LoginCommand` in Evently.Application/Auth. The login command must verify the password and return a JWT.
+> `email.ToLowerInvariant().Trim()` normalizes the email — `USER@EXAMPLE.COM` and `user@example.com` are treated as the same account.
 """,
-            1);
-
-        AddTask(db, l12.Id,
-            "Create User entity and RegisterUserCommand",
-            "Create src/Evently.Domain/Entities/User.cs with Email, PasswordHash, DisplayName (private setters), a static Create method that hashes the password with BCrypt, and a VerifyPassword method.",
-            "User.cs must exist with a PasswordHash property.",
             1,
-            "feat(domain): add User entity",
-            @"^feat\(domain\):",
-            "Use `feat` for new domain behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Domain/Entities/User.cs""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Domain/Entities/User.cs"",""pattern"":""PasswordHash""}"),
+            requiresVerification: true,
+            tip: "BCrypt stores the salt inside the hash — you don't need a separate salt column",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Domain/Entities/User.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Domain/Entities/User.cs","pattern":"PasswordHash"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Domain/Entities/User.cs","pattern":"BCrypt"}""")
             });
 
-        AddTask(db, l12.Id,
-            "Implement LoginCommand and JWT issuance",
-            "Create src/Evently.Application/Auth/LoginCommand.cs. The handler must load the user by email, call user.VerifyPassword(), and issue a JWT using JwtSecurityTokenHandler on success.",
-            "LoginCommand.cs must exist and reference JwtSecurityTokenHandler.",
-            2,
-            "feat(app): add login and JWT issuance",
-            @"^feat\(app\):",
-            "Use `feat` for new application behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""src/Evently.Application/Auth/LoginCommand.cs""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Application/Auth/LoginCommand.cs"",""pattern"":""JwtSecurityTokenHandler""}"),
-            });
-
-        var l13 = AddLesson(db, mod6.Id,
-            "Protecting Endpoints",
-            "Add JWT middleware and protect endpoints that require authentication.",
+        AddStep(db, m7l1.Id,
+            "Add login command and JWT issuance",
             """
-# Protecting Endpoints
+## Issue a JWT on login
 
-## JWT Bearer middleware
-
-Add the packages:
+Add the JWT package to the API:
 
 ```bash
-cd src/Evently.Api
-dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
+dotnet add src/Evently.Api package Microsoft.AspNetCore.Authentication.JwtBearer
 ```
 
-Wire it up in Program.cs:
+Create `src/Evently.Application/Auth/LoginCommand.cs`:
+
+```csharp
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using MediatR;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Evently.Application.Auth;
+
+public record LoginCommand(string Email, string Password) : IRequest<string>;
+
+public sealed class LoginCommandHandler(AppDbContext db, IConfiguration config)
+    : IRequestHandler<LoginCommand, string>
+{
+    public async Task<string> Handle(LoginCommand request, CancellationToken ct)
+    {
+        var user = await db.Users
+            .FirstOrDefaultAsync(u => u.Email == request.Email.ToLowerInvariant(), ct)
+            ?? throw new UnauthorizedAccessException("Invalid credentials.");
+
+        if (!user.VerifyPassword(request.Password))
+            throw new UnauthorizedAccessException("Invalid credentials.");
+
+        var secret = config["Jwt:Secret"]!;
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
+        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            claims: new[]
+            {
+                new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+                new Claim(JwtRegisteredClaimNames.Email, user.Email),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            },
+            expires: DateTime.UtcNow.AddDays(30),
+            signingCredentials: credentials);
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+}
+```
+
+Build:
+
+```bash
+dotnet build src/Evently.Application
+```
+""",
+            2,
+            requiresVerification: true,
+            tip: "JTI (JWT ID) is a unique identifier per token — useful for token revocation",
+            suggestedCommitMessage: "feat(auth): add User entity, login command, and JWT issuance",
+            commitMessagePattern: @"^feat\(auth\):",
+            commitMessageExplanation: "feat = new functionality. auth = authentication scope.",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Application/Auth/LoginCommand.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Application/Auth/LoginCommand.cs","pattern":"JwtSecurityTokenHandler"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Application"}""")
+            });
+
+        AddStep(db, m7l1.Id,
+            "Protect endpoints with JWT middleware",
+            """
+## Add authentication middleware
+
+In `src/Evently.Api/Program.cs`, add JWT bearer auth:
 
 ```csharp
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        var secret = builder.Configuration["Jwt:Secret"]!;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Secret"]!)),
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
             ValidateIssuer = false,
             ValidateAudience = false,
         };
@@ -1138,155 +2032,136 @@ builder.Services
 builder.Services.AddAuthorization();
 ```
 
-**Order matters** in the middleware pipeline:
+**Order matters** in the middleware pipeline — authentication must come before authorization:
 
 ```csharp
-app.UseAuthentication();   // must come before
-app.UseAuthorization();    // must come after
+app.UseAuthentication();   // who are you?
+app.UseAuthorization();    // are you allowed?
 ```
 
-## Protecting an endpoint
+Protect an endpoint:
 
 ```csharp
-app.MapPost("/events", async (...) => { ... })
-   .RequireAuthorization();   // ← adds the protection
-```
-
-Unauthenticated requests now get a **401 Unauthorized**.
-
-## Reading the current user
-
-```csharp
-app.MapPost("/events", async (ClaimsPrincipal user, ...) =>
+app.MapPost("/events", async (ISender sender, CreateEventRequest req) =>
 {
-    var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
-    // userId is the authenticated user
-});
+    var id = await sender.Send(new CreateEventCommand(req.Name, req.Description, req.StartsAt, req.Capacity));
+    return Results.Created($"/events/{id}", new { id });
+})
+.RequireAuthorization();
 ```
 
-## Your task
+Add `Jwt:Secret` to `appsettings.Development.json`:
 
-1. Add `AddAuthentication().AddJwtBearer(...)` to Program.cs
-2. Add `UseAuthentication()` and `UseAuthorization()` in the correct order
-3. Add `.RequireAuthorization()` to `POST /events` and `POST /registrations`
+```json
+{
+  "Jwt": {
+    "Secret": "dev-secret-at-least-32-characters-long!!"
+  }
+}
+```
 """,
-            2);
-
-        AddTask(db, l13.Id,
-            "Add JWT bearer auth middleware",
-            "Add AddAuthentication().AddJwtBearer(...) to Program.cs. Add UseAuthentication() before UseAuthorization() in the middleware pipeline.",
-            "Program.cs must contain AddJwtBearer and UseAuthentication.",
-            1,
-            "feat(api): add JWT bearer middleware",
-            @"^feat\(api\):",
-            "Use `feat` for new infrastructure behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""AddJwtBearer""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""UseAuthentication""}"),
+            3,
+            requiresVerification: true,
+            tip: "JWT secrets must be at least 16 bytes (128 bits) for HMAC-SHA256. Use 32+ characters.",
+            suggestedCommitMessage: "feat(api): add JWT middleware and protect POST /events",
+            commitMessagePattern: @"^feat\(api\):",
+            commitMessageExplanation: "feat = new API behaviour (authentication).",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"AddJwtBearer"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"UseAuthentication"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"RequireAuthorization"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Api"}""")
             });
 
-        AddTask(db, l13.Id,
-            "Protect POST /events and POST /registrations",
-            "Add .RequireAuthorization() to the POST /events and POST /registrations endpoints.",
-            "Program.cs must contain RequireAuthorization.",
-            2,
-            "feat(api): protect event and registration endpoints",
-            @"^feat\(api\):",
-            "Use `feat` for new security behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""RequireAuthorization""}"),
-            });
+        AddQuiz(db, m7l1.Id, new[]
+        {
+            ("Why should passwords be hashed and not encrypted?",
+             new[] { "Encryption is slower", "Hashing is one-way — you can verify a password but never decrypt the hash back to the original", "Encryption requires a certificate", "Hashed passwords are shorter to store" },
+             1,
+             "Encryption is two-way — a key that encrypts can decrypt. If your encryption key leaks, all passwords leak. Hashing is one-way — you can verify a password matches a hash, but you cannot reverse the hash. BCrypt adds a random salt and work factor, making each hash unique even for identical passwords."),
+            ("What must come before app.UseAuthorization() in the middleware pipeline?",
+             new[] { "app.UseRouting()", "app.UseStaticFiles()", "app.UseAuthentication()", "app.UseCors()" },
+             2,
+             "Authentication (who are you?) must run before authorization (are you allowed?). Without knowing who the user is, the authorization middleware cannot check their permissions."),
+        });
 
-        // ── Module 7: Docker ──────────────────────────────────────────────────
-        var mod7 = AddModule(db, curriculum.Id, "Docker", 7);
+        // ── Module 8: Docker ──────────────────────────────────────────────────
+        var mod8 = AddModule(db, curriculum.Id, "Docker", 9, isFree: false);
 
-        var l14 = AddLesson(db, mod7.Id,
+        var m8l1 = AddLesson(db, mod8.Id,
             "Containerise the API",
-            "Package your API into a Docker image.",
+            "Package your API into a Docker image that runs anywhere.",
             """
-# Containerise the API
+# Docker
 
-Right now your API only runs on your machine because it depends on your local .NET installation. **Docker** packages your app and all its dependencies into a portable image that runs the same everywhere.
+Your API runs on your machine because .NET is installed on your machine. If you deploy it somewhere else, that machine needs .NET too — the right version, the right configuration.
 
-## What is Docker?
+**Docker** solves this. It packages your app, its runtime, and all its dependencies into a **container image**. The image runs identically everywhere — your laptop, a CI server, Azure.
 
-Docker runs your app inside an isolated container. The container has its own OS, runtime, and dependencies — completely separate from your machine.
+You are going to write a Dockerfile for the API, build it, and confirm it runs.
+""",
+            1);
 
-## Project structure
+        AddStep(db, m8l1.Id,
+            "Write a multi-stage Dockerfile",
+            """
+## Multi-stage build
 
-Create the Dockerfile at the solution root (not inside a project folder):
+A naive Dockerfile would use the .NET SDK image (500MB+) to both compile and run the app. A **multi-stage build** uses the SDK only for compilation, then copies the output to a small runtime image (~100MB):
 
-```
-Evently/
-  src/
-    Evently.Api/
-    Evently.Domain/
-    ...
-  Dockerfile          ← here
-  docker-compose.yml  ← here
-```
-
-## Multi-stage Dockerfile
-
-A multi-stage build uses one image to compile and a smaller image to run. This keeps the final image small:
+Create `Dockerfile` at the root of your `Evently` folder:
 
 ```dockerfile
-# Build stage
+# ── Build ─────────────────────────────────────────────────────────────────────
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY src/Evently.Api/Evently.Api.csproj src/Evently.Api/
-COPY src/Evently.Domain/Evently.Domain.csproj src/Evently.Domain/
-# ... copy other .csproj files
-RUN dotnet restore src/Evently.Api/Evently.Api.csproj
-COPY src/ src/
-RUN dotnet publish src/Evently.Api/Evently.Api.csproj -c Release -o /app/publish
 
-# Runtime stage
+COPY src/Evently.Api/Evently.Api.csproj         src/Evently.Api/
+COPY src/Evently.Application/Evently.Application.csproj src/Evently.Application/
+COPY src/Evently.Infrastructure/Evently.Infrastructure.csproj src/Evently.Infrastructure/
+COPY src/Evently.Domain/Evently.Domain.csproj   src/Evently.Domain/
+RUN dotnet restore src/Evently.Api/Evently.Api.csproj
+
+COPY src/ src/
+RUN dotnet publish src/Evently.Api/Evently.Api.csproj \
+    --configuration Release \
+    --output /app/publish
+
+# ── Runtime ───────────────────────────────────────────────────────────────────
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
+
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Evently.Api.dll"]
 ```
 
-## Build and run
+Build the image:
 
 ```bash
 docker build -t evently-api .
-docker run -p 8080:8080 evently-api
 ```
 
-Visit `http://localhost:8080/health` to verify it works.
-
-## Your task
-
-Create a `Dockerfile` at the root of your project. Build it with `docker build -t evently-api .` and confirm it succeeds.
+This takes a minute the first time (downloading base images). Subsequent builds are fast thanks to Docker's layer caching.
 """,
-            1);
-
-        AddTask(db, l14.Id,
-            "Write a Dockerfile for Evently.Api",
-            "Create a Dockerfile at the project root with a multi-stage build: SDK image for build, aspnet runtime image to run. It must contain FROM mcr.microsoft.com/dotnet/aspnet.",
-            "Dockerfile must exist and contain the aspnet base image.",
             1,
-            "chore(docker): add Dockerfile",
-            @"^chore\(docker\):",
-            "Use `chore` for infrastructure setup.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""Dockerfile""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""Dockerfile"",""pattern"":""mcr\\.microsoft\\.com/dotnet/aspnet""}"),
+            requiresVerification: true,
+            tip: "Copy .csproj files first to cache the restore layer — rebuilds skip restore if only source files changed",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"Dockerfile"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"Dockerfile","pattern":"mcr\\.microsoft\\.com/dotnet/aspnet"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"docker build -t evently-api ."}""")
             });
 
-        var l15 = AddLesson(db, mod7.Id,
-            "docker-compose for Local Dev",
-            "Run the full stack with one command using docker-compose.",
+        AddStep(db, m8l1.Id,
+            "Add docker-compose for local dev",
             """
-# docker-compose for Local Dev
+## docker-compose
 
-Running `docker run` with long flags is tedious. **docker-compose** defines your whole stack in a single file and starts everything with one command.
+Running `docker run` with many flags is tedious. `docker-compose` defines your whole stack in YAML and starts everything with one command.
 
-## docker-compose.yml
+Create `docker-compose.yml` at the project root:
 
 ```yaml
 services:
@@ -1310,181 +2185,213 @@ services:
         condition: service_healthy
     environment:
       ConnectionStrings__Default: "Host=db;Port=5432;Database=evently;Username=evently;Password=evently"
-      Jwt__Secret: "dev-secret-change-in-production"
+      Jwt__Secret: "dev-secret-at-least-32-characters-long!!"
     ports:
       - "8080:8080"
 ```
 
-## Key points
-
-- `depends_on` with `service_healthy` means the API won't start until Postgres is ready
+**Key points:**
+- `depends_on` with `service_healthy` — the API won't start until Postgres passes the health check
 - `db` in the connection string resolves to the `db` service — Docker's internal DNS
-- Never commit real secrets — use environment variables or a `.env` file
+- Double underscore (`__`) maps to nested config (`ConnectionStrings:Default` in C#)
 
-## Run it
+Run the full stack:
 
 ```bash
 docker compose up --build
 ```
 
-Both services start. Visit `http://localhost:8080/health`.
-
-## Your task
-
-Create `docker-compose.yml` at the project root. It must define an `api` and `db` service. The api must `depends_on` the db with a health check condition.
+Visit `http://localhost:8080/events`.
 """,
-            2);
-
-        AddTask(db, l15.Id,
-            "Write docker-compose.yml with API and PostgreSQL",
-            "Create docker-compose.yml at the project root with two services: api and db (postgres:16-alpine). The api must use depends_on with a health check condition on db.",
-            "docker-compose.yml must exist and contain depends_on.",
-            1,
-            "chore(docker): add docker-compose for local dev",
-            @"^chore\(docker\):",
-            "Use `chore` for infrastructure setup.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""docker-compose.yml""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""docker-compose.yml"",""pattern"":""depends_on""}"),
+            2,
+            requiresVerification: true,
+            tip: "docker compose down removes the containers; docker compose down -v also removes volumes (deletes data)",
+            suggestedCommitMessage: "chore(docker): add Dockerfile and docker-compose for local dev",
+            commitMessagePattern: @"^chore\(docker\):",
+            commitMessageExplanation: "chore = infrastructure setup. docker = scope.",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"docker-compose.yml"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"docker-compose.yml","pattern":"depends_on"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"docker-compose.yml","pattern":"service_healthy"}""")
             });
 
-        // ── Module 8: React Frontend ──────────────────────────────────────────
-        var mod8 = AddModule(db, curriculum.Id, "React Frontend", 8);
+        AddQuiz(db, m8l1.Id, new[]
+        {
+            ("Why use a multi-stage Dockerfile?",
+             new[] { "It makes the build faster", "It produces a smaller final image by discarding the SDK after compilation", "It allows multiple services to run", "It is required by Docker Compose" },
+             1,
+             "The .NET SDK is ~700MB. The ASP.NET runtime is ~200MB. A multi-stage build compiles with the SDK, then copies only the published output to the runtime image. The final image is 5x smaller."),
+            ("What does `depends_on: condition: service_healthy` do in docker-compose?",
+             new[] { "Starts services in alphabetical order", "Waits until the dependency passes its health check before starting the dependent service", "Restarts the service if it crashes", "Copies files from one service to another" },
+             1,
+             "Without a health check condition, Docker Compose starts services in order but doesn't wait for them to be ready. The API would crash on startup because Postgres isn't ready yet. The health check condition waits for `pg_isready` to succeed."),
+        });
 
-        var l16 = AddLesson(db, mod8.Id,
-            "Minimal React — Read This First",
-            "Important context before you write any React code.",
+        // ── Module 9: React Frontend ──────────────────────────────────────────
+        var mod9 = AddModule(db, curriculum.Id, "React Frontend", 10, isFree: false);
+
+        var m9l1 = AddLesson(db, mod9.Id,
+            "React — What You Actually Need to Know",
+            "The minimum React a .NET developer needs to build a working frontend.",
             """
-# A Note Before You Start React
+# React — What You Actually Need to Know
 
 > **This module teaches the minimum React needed to connect a frontend to your API.**
 >
-> React and TypeScript are **not** the focus of this course — .NET is. The goal is employability: most .NET backend roles expect you to understand how a React frontend consumes an API. You will not become a React developer from this module, but you will understand how the two sides talk to each other.
+> React and TypeScript are **not** the focus of this course — .NET is. The goal is employability: most .NET backend roles expect you to understand how a React frontend consumes an API.
+>
+> You will not become a React developer from this module. You will understand how the two sides of a modern application talk to each other.
 
 ---
+
+## What React is
+
+React is a JavaScript library for building user interfaces. You write **components** — functions that return HTML-like syntax (JSX) — and React renders them in the browser.
 
 ## What you are building
 
 A minimal frontend for Evently:
 - A list of upcoming events fetched from your API
 - An event detail page
-- A login form that gets a JWT and stores it
+- A login form that gets a JWT
 - A registration button that uses the JWT
 
-## Project structure
+That is enough to demonstrate the full browser → API → database loop.
+""",
+            1);
 
-```
-evently/
-  src/
-    Evently.Api/
-    ...
-  evently-web/            ← new, sits alongside src/
-    src/
-      App.tsx
-      main.tsx
-    index.html
-    vite.config.ts
-    package.json
-```
+        AddStep(db, m9l1.Id,
+            "Scaffold the React app",
+            """
+## Create the frontend project
 
-## Scaffold the project
+Vite is the modern way to scaffold React projects — fast, minimal configuration.
+
+From your `Evently` folder:
 
 ```bash
 npm create vite@latest evently-web -- --template react-ts
 cd evently-web
 npm install
+```
+
+Your structure:
+
+```
+Evently/
+  src/              ← .NET projects
+  evently-web/      ← React app
+    src/
+      App.tsx       ← main component
+      main.tsx      ← entry point
+    index.html
+    vite.config.ts
+    package.json
+```
+
+Start the dev server:
+
+```bash
 npm run dev
 ```
 
-Visit `http://localhost:5173` — you will see the Vite + React starter page.
+Open `http://localhost:5173`. You should see the Vite + React starter page.
 
-## Configure CORS on the API
+> `--template react-ts` uses TypeScript. TypeScript catches type errors at compile time — think of it as C# types for JavaScript.
+""",
+            1,
+            requiresVerification: true,
+            tip: "Keep the React app alongside the .NET code in the same repo — it simplifies deployment",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"evently-web/src/App.tsx"}"""),
+                Check(VerificationCheckType.FileExists, """{"path":"evently-web/package.json"}""")
+            });
 
-Your browser will block requests from `localhost:5173` to `localhost:8080` unless the API explicitly allows it. Add CORS in Program.cs:
+        AddStep(db, m9l1.Id,
+            "Configure CORS and fetch events",
+            """
+## Allow the browser to call your API
+
+Browsers block requests to different origins by default (CORS policy). Your React app on `localhost:5173` trying to call your API on `localhost:8080` is blocked unless the API explicitly allows it.
+
+In `src/Evently.Api/Program.cs`, add CORS:
 
 ```csharp
 builder.Services.AddCors(options =>
-{
-    options.AddPolicy("frontend", policy =>
-        policy.WithOrigins("http://localhost:5173")
+    options.AddPolicy("frontend",
+        p => p.WithOrigins("http://localhost:5173")
               .AllowAnyHeader()
-              .AllowAnyMethod());
-});
+              .AllowAnyMethod()));
 
-// In the middleware pipeline:
+// In the middleware pipeline (before MapGet etc.):
 app.UseCors("frontend");
 ```
 
-## Your task
+Now in `evently-web/src/App.tsx`, replace everything with:
 
-1. Scaffold `evently-web` with the command above
-2. Add `AddCors` to Program.cs allowing `http://localhost:5173`
-3. Confirm `npm run dev` starts without errors
+```tsx
+import { useEffect, useState } from 'react'
+
+interface Event {
+  id: string
+  name: string
+  capacity: number
+}
+
+function App() {
+  const [events, setEvents] = useState<Event[]>([])
+
+  useEffect(() => {
+    fetch('http://localhost:8080/events')
+      .then(res => res.json())
+      .then(data => setEvents(data))
+  }, [])
+
+  return (
+    <div>
+      <h1>Evently</h1>
+      <ul>
+        {events.map(e => (
+          <li key={e.id}>{e.name} — {e.capacity} seats</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export default App
+```
+
+Start both the API and the React dev server and confirm you see events in the browser.
+
+> **useEffect** runs after the component renders. The empty `[]` dependency array means "run once on mount." **useState** holds the events array and re-renders when it changes.
 """,
-            1);
-
-        AddTask(db, l16.Id,
-            "Scaffold React app and configure CORS",
-            "Run `npm create vite@latest evently-web -- --template react-ts`. Add AddCors to src/Evently.Api/Program.cs allowing http://localhost:5173. Run npm install in evently-web.",
-            "evently-web/src/App.tsx must exist and Program.cs must contain AddCors.",
-            1,
-            "chore(web): scaffold React frontend and configure CORS",
-            @"^chore\(web\):",
-            "Use `chore` for project scaffolding.",
-            new[] {
-                Check(VerificationCheckType.FileExists, @"{""path"":""evently-web/src/App.tsx""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""src/Evently.Api/Program.cs"",""pattern"":""AddCors""}"),
-            });
-
-        AddTask(db, l16.Id,
-            "Fetch and display events from your API",
-            "In App.tsx use useEffect and fetch to call GET /api/events. Store the result in useState. Display the event names in a list.",
-            "App.tsx must contain useEffect and fetch.",
             2,
-            "feat(web): fetch and display events",
-            @"^feat\(web\):",
-            "Use `feat` for new UI behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""evently-web/src/App.tsx"",""pattern"":""useEffect""}"),
-                Check(VerificationCheckType.FileContains, @"{""path"":""evently-web/src/App.tsx"",""pattern"":""fetch""}"),
+            requiresVerification: true,
+            tip: "Open browser DevTools (F12) → Network tab to see the API request and response",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"AddCors"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"evently-web/src/App.tsx","pattern":"useEffect"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"evently-web/src/App.tsx","pattern":"fetch"}""")
             });
 
-        var l17 = AddLesson(db, mod8.Id,
-            "Event Detail and Auth",
-            "Add a detail page, login form, and authenticated registration.",
+        AddStep(db, m9l1.Id,
+            "Add login and authenticated registration",
             """
-# Event Detail and Auth
+## Login form and JWT storage
 
-## React Router
-
-Install routing:
+Install React Router:
 
 ```bash
+cd evently-web
 npm install react-router-dom
 ```
 
-```tsx
-// main.tsx
-import { BrowserRouter } from 'react-router-dom'
-
-<BrowserRouter>
-  <App />
-</BrowserRouter>
-
-// App.tsx
-import { Routes, Route } from 'react-router-dom'
-
-<Routes>
-  <Route path="/" element={<EventList />} />
-  <Route path="/events/:id" element={<EventDetail />} />
-</Routes>
-```
-
-## Login form
+Add a login form to `App.tsx`:
 
 ```tsx
 async function login(email: string, password: string) {
-  const res = await fetch('/api/auth/login', {
+  const res = await fetch('http://localhost:8080/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -1494,12 +2401,12 @@ async function login(email: string, password: string) {
 }
 ```
 
-## Attaching the token to requests
+Attach the token when registering:
 
 ```tsx
-async function register(eventId: string) {
+async function registerForEvent(eventId: string) {
   const token = localStorage.getItem('jwt')
-  await fetch(`/api/events/${eventId}/register`, {
+  await fetch(`http://localhost:8080/events/${eventId}/register`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${token}`,
@@ -1509,48 +2416,41 @@ async function register(eventId: string) {
 }
 ```
 
-## Your task
-
-1. Install `react-router-dom` and add routes for `/` and `/events/:id`
-2. Create a login form that stores the JWT in localStorage
-3. Add a Register button on the event detail page that sends the token
+> **localStorage** persists data across page reloads in the browser. It is accessible only to JavaScript on the same origin — good enough for a learning project, though production apps use more secure storage.
 """,
-            2);
-
-        AddTask(db, l17.Id,
-            "Add React Router and event detail page",
-            "Install react-router-dom. Add BrowserRouter to main.tsx and Routes to App.tsx with paths / and /events/:id. Create an EventDetail component that fetches the event by ID.",
-            "App.tsx must contain Router or BrowserRouter.",
-            1,
-            "feat(web): add event detail page with React Router",
-            @"^feat\(web\):",
-            "Use `feat` for new UI behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""evently-web/src/App.tsx"",""pattern"":""Router""}"),
+            3,
+            requiresVerification: true,
+            tip: "In production, use httpOnly cookies for JWT storage to prevent XSS attacks",
+            suggestedCommitMessage: "feat(web): add React frontend with event list, login, and registration",
+            commitMessagePattern: @"^feat\(web\):",
+            commitMessageExplanation: "feat = new feature. web = frontend scope.",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"evently-web/src/App.tsx","pattern":"localStorage"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"evently-web/src/App.tsx","pattern":"Authorization"}""")
             });
 
-        AddTask(db, l17.Id,
-            "Add login form and authenticated registration",
-            "Create a login form that calls POST /api/auth/login and stores the JWT in localStorage. Add a Register button on the event detail page that attaches the token as a Bearer header.",
-            "App.tsx must reference localStorage.",
-            2,
-            "feat(web): add login and authenticated registration",
-            @"^feat\(web\):",
-            "Use `feat` for new UI behaviour.",
-            new[] {
-                Check(VerificationCheckType.FileContains, @"{""path"":""evently-web/src/App.tsx"",""pattern"":""localStorage""}"),
-            });
+        AddQuiz(db, m9l1.Id, new[]
+        {
+            ("What is CORS and why does it exist?",
+             new[] { "A React hook for fetching data", "A browser security policy that blocks requests to different origins unless the server explicitly allows them", "A way to compress HTTP responses", "A type of authentication" },
+             1,
+             "CORS (Cross-Origin Resource Sharing) is a browser security feature. Without it, any malicious website could make API calls using your logged-in credentials. The server must explicitly allow cross-origin requests."),
+            ("What does useEffect with an empty dependency array [] do?",
+             new[] { "Runs the effect every time any state changes", "Runs the effect once after the component first renders", "Prevents the component from re-rendering", "Runs the effect before the component renders" },
+             1,
+             "useEffect(() => {...}, []) is equivalent to componentDidMount in class components. It runs once after the component is inserted into the DOM — perfect for initial data fetching."),
+        });
 
         await db.SaveChangesAsync();
-        logger.LogInformation("Evently curriculum seeded with ID {Id}", EventlyCurriculumId);
+        logger.LogInformation("Evently curriculum seeded — {Modules} modules", 10);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private static Domain.Entities.Module AddModule(
-        AppDbContext db, Guid curriculumId, string title, int order)
+        AppDbContext db, Guid curriculumId, string title, int order, bool isFree = false)
     {
-        var m = Domain.Entities.Module.Create(curriculumId, title, order);
+        var m = Domain.Entities.Module.Create(curriculumId, title, order, isFree);
         db.Modules.Add(m);
         return m;
     }
@@ -1558,522 +2458,62 @@ async function register(eventId: string) {
     private static Day AddLesson(
         AppDbContext db, Guid moduleId, string title, string summary, string concept, int order)
     {
-        _conceptCache[title] = concept;
         var d = Day.Create(moduleId, title, summary, concept, order);
         db.Days.Add(d);
         return d;
     }
 
-    private static void AddTask(
+    private static void AddStep(
         AppDbContext db,
         Guid lessonId,
         string title,
-        string instructions,
-        string verificationHint,
+        string body,
         int order,
-        string suggestedCommitMessage,
-        string commitMessagePattern,
-        string commitMessageExplanation,
-        (VerificationCheckType type, string configJson)[] checks)
+        bool requiresVerification = false,
+        string tip = "",
+        string suggestedCommitMessage = "",
+        string commitMessagePattern = "",
+        string commitMessageExplanation = "",
+        (VerificationCheckType type, string configJson)[]? checks = null)
     {
         var step = Step.Create(
-            lessonId,
-            title,
-            $"{instructions}\n\n💡 {verificationHint}",
-            order,
-            requiresVerification: checks.Length > 0,
+            lessonId, title, body, order,
+            requiresVerification: requiresVerification || (checks?.Length > 0),
+            tip: tip,
             suggestedCommitMessage: suggestedCommitMessage,
             commitMessagePattern: commitMessagePattern,
             commitMessageExplanation: commitMessageExplanation);
 
         db.Steps.Add(step);
 
-        for (int i = 0; i < checks.Length; i++)
+        if (checks is not null)
         {
-            var check = VerificationCheck.Create(step.Id, checks[i].type, checks[i].configJson, i + 1);
-            db.VerificationChecks.Add(check);
+            for (int i = 0; i < checks.Length; i++)
+            {
+                db.VerificationChecks.Add(
+                    VerificationCheck.Create(step.Id, checks[i].type, checks[i].configJson, i + 1));
+            }
+        }
+    }
+
+    private static void AddQuiz(
+        AppDbContext db,
+        Guid lessonId,
+        (string question, string[] options, int correctIndex, string explanation)[] questions)
+    {
+        for (int i = 0; i < questions.Length; i++)
+        {
+            var (q, opts, correct, explanation) = questions[i];
+            db.QuizQuestions.Add(
+                QuizQuestion.Create(lessonId, q, opts, correct, explanation, i + 1));
         }
     }
 
     private static (VerificationCheckType, string) Check(
         VerificationCheckType type, string configJson) => (type, configJson);
 
-    private static async Task UpdateConceptsAsync(AppDbContext db)
-    {
-        // _conceptCache is empty when this is called before SeedAsync has run AddLesson.
-        // Build it by calling the concept-only path.
-        if (_conceptCache.Count == 0)
-            PopulateConceptCache();
-
-        var days = await db.Days
-            .Where(d => d.Concept == string.Empty)
-            .ToListAsync();
-
-        foreach (var day in days)
-        {
-            if (_conceptCache.TryGetValue(day.Title, out var concept))
-                typeof(Domain.Entities.Day).GetProperty("Concept")!.SetValue(day, concept);
-        }
-
-        await db.SaveChangesAsync();
-    }
-
-    // Runs the AddLesson calls without touching the DB to populate _conceptCache.
-    private static void PopulateConceptCache()
-    {
-        void Track(string title, string concept) => _conceptCache[title] = concept;
-
-        Track("Your First C# Program", """
-# Your First C# Program
-
-Before building the API, you need to get comfortable with C#. In this module you will build a small console app that models an event booking system — the same domain as the full platform you will build later.
-
-## Create the project
-
-```bash
-dotnet new console -n Evently.Console
-cd Evently.Console
-dotnet run
-```
-
-## Your task
-
-Open `Program.cs`. Declare variables for event name, date, and capacity. Print them with `Console.WriteLine`. Run `dotnet run` to confirm the output.
-""");
-        Track("Classes and Objects", """
-# Classes and Objects
-
-A class bundles related data and behaviour together. Use **private setters** so only the class can change its own data, and a **static factory method** instead of a public constructor to enforce validation.
-
-```csharp
-public sealed class Event
-{
-    public Guid Id { get; private set; }
-    public string Name { get; private set; }
-
-    private Event() { Name = string.Empty; }
-
-    public static Event Create(string name)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return new Event { Id = Guid.NewGuid(), Name = name };
-    }
-}
-```
-
-## Your task
-
-Create `Evently.Console/Event.cs` with private setters and a static `Create` factory method. Add an `Attendee.cs` class and a `Register(Attendee attendee)` method on `Event`.
-""");
-        Track("Collections and LINQ", """
-# Collections and LINQ
-
-A `List<T>` holds multiple objects. LINQ lets you filter and sort them with readable syntax:
-
-```csharp
-var upcoming = events.Where(e => e.Date <= DateTime.UtcNow.AddDays(14))
-                     .OrderBy(e => e.Date);
-```
-
-Throw an `InvalidOperationException` from `Event.Register` when the event is full.
-
-## Your task
-
-Create a list of 5 events in Program.cs. Use `.Where(` to print only events in the next 14 days. Add a capacity guard to `Event.Register`.
-""");
-        Track("Scaffold the API", """
-# Scaffold the API
-
-ASP.NET Core Minimal API maps URLs to C# functions:
-
-```bash
-mkdir -p src
-cd src
-dotnet new webapi -n Evently.Api --no-openapi
-```
-
-```csharp
-app.MapGet("/events", () => new[] {
-    new { Id = Guid.NewGuid(), Name = "dotnet conf" }
-});
-```
-
-## Project structure
-
-```
-src/
-  Evently.Api/
-    Program.cs
-    Evently.Api.csproj
-```
-
-## Your task
-
-Create `src/Evently.Api`. Add a `GET /events` endpoint returning a hardcoded list of 2 events.
-""");
-        Track("Route Parameters and Status Codes", """
-# Route Parameters and Status Codes
-
-```csharp
-app.MapGet("/events/{id:guid}", (Guid id) =>
-    events.Find(e => e.Id == id) is var ev && ev != null
-        ? Results.Ok(ev)
-        : Results.NotFound());
-
-app.MapPost("/events", (CreateEventRequest req) =>
-    Results.Created($"/events/{id}", newEvent));
-```
-
-| Code | Use |
-|------|-----|
-| 200 | Successful GET |
-| 201 | Resource created |
-| 404 | Not found |
-
-## Your task
-
-Add `GET /events/{id}` with 404 handling and `POST /events` returning 201 Created.
-""");
-        Track("Clean Architecture — Domain Project", """
-# Clean Architecture — Domain Project
-
-Dependencies only point inward:
-
-```
-Evently.Api → Evently.Application → Evently.Domain
-Evently.Infrastructure → Evently.Domain
-```
-
-```bash
-cd src
-dotnet new classlib -n Evently.Domain
-mkdir -p Evently.Domain/Entities Evently.Domain/Exceptions
-```
-
-Domain entities use private setters and static factory methods. The `sealed` keyword prevents subclassing.
-
-## Your task
-
-Create `src/Evently.Domain`. Add `Entities/Event.cs` with private setters, a `Create` factory, and a `Register(Guid attendeeId)` method. Add `Entities/Registration.cs`.
-""");
-        Track("Domain Exceptions", """
-# Domain Exceptions
-
-Replace generic exceptions with typed ones so callers can catch exactly what went wrong:
-
-```csharp
-public sealed class EventFullException : Exception
-{
-    public EventFullException(Guid eventId)
-        : base($"Event {eventId} has reached its capacity.") { }
-}
-```
-
-```
-src/Evently.Domain/
-  Exceptions/
-    EventFullException.cs
-    EventNotFoundException.cs
-```
-
-## Your task
-
-Create both exception files. Update `Event.Register` to throw `EventFullException` instead of `InvalidOperationException`.
-""");
-        Track("Infrastructure Project and DbContext", """
-# Infrastructure Project and DbContext
-
-```bash
-cd src
-dotnet new classlib -n Evently.Infrastructure
-dotnet add Evently.Infrastructure package Npgsql.EntityFrameworkCore.PostgreSQL
-```
-
-Start a local Postgres:
-
-```bash
-docker run -d --name evently-db \
-  -e POSTGRES_DB=evently -e POSTGRES_USER=evently -e POSTGRES_PASSWORD=evently \
-  -p 5432:5432 postgres:16-alpine
-```
-
-Create the migration:
-
-```bash
-export EVENTLY_DB="Host=localhost;Port=5432;Database=evently;Username=evently;Password=evently"
-dotnet ef migrations add InitialSchema \
-  --project src/Evently.Infrastructure \
-  --startup-project src/Evently.Api \
-  --output-dir Persistence/Migrations
-```
-
-## Your task
-
-Create `src/Evently.Infrastructure/Persistence/AppDbContext.cs` with `DbSet<Event>`. Run the migration command above.
-""");
-        Track("Filtering and Pagination", """
-# Filtering and Pagination
-
-Never return all records unfiltered. Pagination is not optional in production.
-
-```csharp
-app.MapGet("/events", async (AppDbContext db, int page = 1, int pageSize = 10, string? search = null) =>
-{
-    var query = db.Events.AsQueryable();
-    if (search != null) query = query.Where(e => e.Name.Contains(search));
-    var total = await query.CountAsync();
-    var items = await query.OrderBy(e => e.Date).Skip((page-1)*pageSize).Take(pageSize).ToListAsync();
-    return Results.Ok(new { total, page, pageSize, items });
-});
-```
-
-## Your task
-
-Update `GET /events` to accept `page`, `pageSize`, and `search` parameters. Return `total`, `page`, `pageSize`, and `items`.
-""");
-        Track("MediatR and Commands", """
-# MediatR and Commands
-
-CQRS separates **Commands** (change state) from **Queries** (read state). MediatR routes them to handlers.
-
-```bash
-dotnet new classlib -n Evently.Application
-dotnet add Evently.Application package MediatR
-dotnet add Evently.Application package FluentValidation
-```
-
-```csharp
-public record CreateEventCommand(string Name, DateTime Date, int Capacity) : IRequest<Guid>;
-
-public sealed class CreateEventCommandHandler(AppDbContext db) : IRequestHandler<CreateEventCommand, Guid>
-{
-    public async Task<Guid> Handle(CreateEventCommand req, CancellationToken ct)
-    {
-        var ev = Event.Create(req.Name, req.Date, req.Capacity);
-        db.Events.Add(ev); await db.SaveChangesAsync(ct);
-        return ev.Id;
-    }
-}
-```
-
-## Your task
-
-Create `src/Evently.Application`. Add `Events/CreateEventCommand.cs` implementing `IRequest<Guid>` and its handler. Add a `ValidationBehavior` pipeline.
-""");
-        Track("Queries and Registration", """
-# Queries and Registration
-
-Queries read state without changing it:
-
-```csharp
-public record GetEventsQuery(int Page, int PageSize, string? Search) : IRequest<PagedResult<EventDto>>;
-```
-
-The `RegisterForEventCommand` handler must:
-1. Load the event with `.Include(e => e.Registrations)`
-2. Call `ev.Register(attendeeId)` — the domain enforces capacity
-3. Persist and return the registration ID
-
-## Project structure
-
-```
-src/Evently.Application/
-  Events/
-    GetEventsQuery.cs
-    GetEventByIdQuery.cs
-  Registrations/
-    RegisterForEventCommand.cs
-```
-
-## Your task
-
-Add both queries and their handlers. Add `RegisterForEventCommand`. Wire them to the API endpoints.
-""");
-        Track("Users and Password Hashing", """
-# Users and Password Hashing
-
-Never store plain text passwords. BCrypt is slow by design — making brute-force attacks impractical.
-
-```bash
-dotnet add package BCrypt.Net-Next
-```
-
-```csharp
-PasswordHash = BCrypt.Net.BCrypt.HashPassword(plainPassword);
-BCrypt.Net.BCrypt.Verify(plainPassword, PasswordHash); // returns bool
-```
-
-## Project structure
-
-```
-src/Evently.Domain/Entities/User.cs
-src/Evently.Application/Auth/RegisterUserCommand.cs
-src/Evently.Application/Auth/LoginCommand.cs
-```
-
-## Your task
-
-Create `User.cs` with `Email`, `PasswordHash`, `DisplayName`. Add `RegisterUserCommand` and `LoginCommand` — the login handler must issue a JWT using `JwtSecurityTokenHandler`.
-""");
-        Track("Protecting Endpoints", """
-# Protecting Endpoints
-
-```bash
-dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
-```
-
-**Order matters** in the middleware pipeline:
-
-```csharp
-app.UseAuthentication();   // must come before
-app.UseAuthorization();    // must come after
-```
-
-Protect an endpoint:
-
-```csharp
-app.MapPost("/events", ...).RequireAuthorization();
-```
-
-Read the current user:
-
-```csharp
-var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
-```
-
-## Your task
-
-Add `AddAuthentication().AddJwtBearer(...)`. Add `UseAuthentication()` and `UseAuthorization()`. Add `.RequireAuthorization()` to `POST /events` and `POST /registrations`.
-""");
-        Track("Containerise the API", """
-# Containerise the API
-
-A multi-stage Dockerfile compiles with the SDK image and runs with the smaller runtime image:
-
-```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-WORKDIR /src
-COPY src/Evently.Api/Evently.Api.csproj src/Evently.Api/
-RUN dotnet restore src/Evently.Api/Evently.Api.csproj
-COPY src/ src/
-RUN dotnet publish src/Evently.Api/Evently.Api.csproj -c Release -o /app/publish
-
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
-WORKDIR /app
-COPY --from=build /app/publish .
-ENV ASPNETCORE_URLS=http://+:8080
-EXPOSE 8080
-ENTRYPOINT ["dotnet", "Evently.Api.dll"]
-```
-
-```bash
-docker build -t evently-api .
-docker run -p 8080:8080 evently-api
-```
-
-## Your task
-
-Create a `Dockerfile` at the project root with the multi-stage build above.
-""");
-        Track("docker-compose for Local Dev", """
-# docker-compose for Local Dev
-
-```yaml
-services:
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: evently
-      POSTGRES_USER: evently
-      POSTGRES_PASSWORD: evently
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U evently"]
-      interval: 5s
-      retries: 10
-
-  api:
-    build: .
-    depends_on:
-      db:
-        condition: service_healthy
-    ports:
-      - "8080:8080"
-```
-
-```bash
-docker compose up --build
-```
-
-The `depends_on` with `service_healthy` ensures Postgres is ready before the API starts.
-
-## Your task
-
-Create `docker-compose.yml` with `api` and `db` services. The `api` must `depends_on` the `db` with a health check condition.
-""");
-        Track("Minimal React — Read This First", """
-# A Note Before You Start React
-
-> **This module teaches the minimum React needed to connect a frontend to your API.**
-> React is not the focus of this course — .NET is. The goal is employability: most .NET backend roles expect you to understand how a React frontend consumes an API.
-
-## Scaffold
-
-```bash
-npm create vite@latest evently-web -- --template react-ts
-cd evently-web
-npm install
-npm run dev
-```
-
-## Configure CORS on the API
-
-```csharp
-builder.Services.AddCors(options =>
-    options.AddPolicy("frontend",
-        p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod()));
-
-app.UseCors("frontend");
-```
-
-## Your task
-
-Scaffold `evently-web`. Add `AddCors` to Program.cs. In `App.tsx` use `useEffect` and `fetch` to call `GET /events` and display the event names.
-""");
-        Track("Event Detail and Auth", """
-# Event Detail and Auth
-
-```bash
-npm install react-router-dom
-```
-
-```tsx
-// Login
-const res = await fetch('/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-});
-const { token } = await res.json();
-localStorage.setItem('jwt', token);
-
-// Authenticated request
-const token = localStorage.getItem('jwt');
-await fetch(`/api/events/${id}/register`, {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${token}` },
-});
-```
-
-## Your task
-
-Add React Router with routes for `/` and `/events/:id`. Create a login form that stores the JWT in `localStorage`. Add a Register button that attaches the token as a Bearer header.
-""");
-    }
-
     private static void SetId<T>(T entity, Guid id)
     {
-        var prop = typeof(T).GetProperty("Id") ??
-            throw new InvalidOperationException($"No Id property on {typeof(T).Name}");
-        prop.SetValue(entity, id);
+        typeof(T).GetProperty("Id")!.SetValue(entity, id);
     }
 }
