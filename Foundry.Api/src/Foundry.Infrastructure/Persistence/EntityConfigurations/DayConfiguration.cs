@@ -10,24 +10,20 @@ public sealed class DayConfiguration : IEntityTypeConfiguration<Day>
     {
         builder.HasKey(d => d.Id);
 
-        builder.Property(d => d.Title)
-            .IsRequired()
-            .HasMaxLength(200);
+        builder.Property(d => d.Title).IsRequired().HasMaxLength(200);
+        builder.Property(d => d.Summary).IsRequired().HasMaxLength(500);
+        builder.Property(d => d.Concept).IsRequired().HasColumnType("text");
 
-        builder.Property(d => d.Summary)
-            .IsRequired()
-            .HasMaxLength(1000);
-
-        builder.Property(d => d.Concept)
-            .IsRequired()
-            .HasColumnType("text");
-
-        // Enforce display order within a module.
         builder.HasIndex(d => new { d.ModuleId, d.Order }).IsUnique();
 
-        builder.HasMany(d => d.Tasks)
-            .WithOne(t => t.Day)
-            .HasForeignKey(t => t.DayId)
+        builder.HasMany(d => d.Steps)
+            .WithOne(s => s.Day)
+            .HasForeignKey(s => s.DayId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(d => d.QuizQuestions)
+            .WithOne(q => q.Day)
+            .HasForeignKey(q => q.DayId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

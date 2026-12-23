@@ -13,25 +13,22 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
             .Include(e => e.Curriculum)
                 .ThenInclude(c => c.Modules)
                     .ThenInclude(m => m.Days)
-                        .ThenInclude(d => d.Tasks)
+                        .ThenInclude(d => d.Steps)
             .FirstOrDefaultAsync(
                 e => e.UserId == request.UserId && e.CurriculumId == request.CurriculumId,
                 cancellationToken)
             ?? throw new InvalidOperationException(
                 $"User {request.UserId} is not enrolled in curriculum {request.CurriculumId}.");
 
-        // Load all completions for this enrollment in one query.
-        var completions = await db.TaskCompletions
-            .Where(tc => tc.EnrollmentId == enrollment.Id)
+        var completions = await db.StepCompletions
+            .Where(sc => sc.EnrollmentId == enrollment.Id)
             .ToListAsync(cancellationToken);
 
-        var completedTaskIds = completions.Select(c => c.LearningTaskId).ToHashSet();
+        var completedStepIds = completions.Select(c => c.StepId).ToHashSet();
 
-        // Load progress records to know which days are started.
-        var progressDayIds = await db.DayProgressRecords
+        var progressByDayId = await db.DayProgressRecords
             .Where(dp => dp.EnrollmentId == enrollment.Id)
-            .Select(dp => dp.DayId)
-            .ToHashSetAsync(cancellationToken);
+            .ToDictionaryAsync(dp => dp.DayId, cancellationToken);
 
         var streak = await db.StreakRecords
             .FirstOrDefaultAsync(s => s.UserId == request.UserId, cancellationToken);
@@ -42,26 +39,38 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
                 m.Id,
                 m.Title,
                 m.Order,
+                m.IsFree,
                 m.Days
                     .OrderBy(d => d.Order)
-                    .Select(d => new TimelineDayDto(
-                        d.Id,
-                        d.Title,
-                        d.Summary,
-                        d.Concept,
-                        d.Order,
-                        IsStarted: progressDayIds.Contains(d.Id),
-                        IsComplete: d.IsComplete(completedTaskIds),
-                        Tasks: d.Tasks
-                            .OrderBy(t => t.Order)
-                            .Select(t => new TimelineTaskDto(
-                                t.Id,
-                                t.Title,
-                                t.Order,
-                                IsComplete: completedTaskIds.Contains(t.Id),
-                                CommitSha: completions
-                                    .FirstOrDefault(c => c.LearningTaskId == t.Id)?.CommitSha))
-                            .ToList()))
+                    .Select(d =>
+                    {
+                        progressByDayId.TryGetValue(d.Id, out var progress);
+                        return new TimelineDayDto(
+                            d.Id,
+                            d.Title,
+                            d.Summary,
+                            d.Concept,
+                            d.Order,
+                            IsStarted: progress is not null,
+                            IsComplete: d.IsComplete(completedStepIds),
+                            QuizComplete: progress?.QuizComplete ?? false,
+                            CurrentStepOrder: progress?.CurrentStepOrder ?? 1,
+                            Steps: d.Steps
+                                .OrderBy(s => s.Order)
+                                .Select(s => new TimelineStepDto(
+                                    s.Id,
+                                    s.Title,
+                                    s.Body,
+                                    s.Tip,
+                                    s.Order,
+                                    s.RequiresVerification,
+                                    IsComplete: completedStepIds.Contains(s.Id),
+                                    CommitSha: completions
+                                        .FirstOrDefault(c => c.StepId == s.Id)?.CommitSha,
+                                    s.SuggestedCommitMessage,
+                                    s.CommitMessageExplanation))
+                                .ToList());
+                    })
                     .ToList()))
             .ToList();
 

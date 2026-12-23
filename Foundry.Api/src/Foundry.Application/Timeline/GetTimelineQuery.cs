@@ -2,9 +2,6 @@ using MediatR;
 
 namespace Foundry.Application.Timeline;
 
-/// <summary>Returns the learner's full day-by-day timeline for a curriculum enrollment.</summary>
-/// <param name="UserId">The authenticated user's ID.</param>
-/// <param name="CurriculumId">The curriculum to fetch the timeline for.</param>
 public record GetTimelineQuery(Guid UserId, Guid CurriculumId) : IRequest<TimelineResult>;
 
 public record TimelineResult(
@@ -19,6 +16,7 @@ public record TimelineModuleDto(
     Guid Id,
     string Title,
     int Order,
+    bool IsFree,
     IReadOnlyList<TimelineDayDto> Days);
 
 public record TimelineDayDto(
@@ -29,11 +27,18 @@ public record TimelineDayDto(
     int Order,
     bool IsStarted,
     bool IsComplete,
-    IReadOnlyList<TimelineTaskDto> Tasks);
+    bool QuizComplete,
+    int CurrentStepOrder,
+    IReadOnlyList<TimelineStepDto> Steps);
 
-public record TimelineTaskDto(
+public record TimelineStepDto(
     Guid Id,
     string Title,
+    string Body,
+    string Tip,
     int Order,
+    bool RequiresVerification,
     bool IsComplete,
-    string? CommitSha);
+    string? CommitSha,
+    string SuggestedCommitMessage,
+    string CommitMessageExplanation);

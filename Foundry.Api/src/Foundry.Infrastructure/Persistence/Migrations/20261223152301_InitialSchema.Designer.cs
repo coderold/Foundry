@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Foundry.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261219181555_AddConceptToLesson")]
-    partial class AddConceptToLesson
+    [Migration("20261223152301_InitialSchema")]
+    partial class InitialSchema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -102,8 +102,8 @@ namespace Foundry.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Summary")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -127,11 +127,21 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("CurrentStepOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<Guid>("DayId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("EnrollmentId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("QuizComplete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone");
@@ -171,48 +181,29 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                     b.ToTable("Enrollments");
                 });
 
-            modelBuilder.Entity("Foundry.Domain.Entities.LearningTask", b =>
+            modelBuilder.Entity("Foundry.Domain.Entities.LibraryEntry", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("CommitMessageExplanation")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<string>("CommitMessagePattern")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
                     b.Property<Guid>("DayId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Instructions")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<DateTimeOffset>("UnlockedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Order")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("SuggestedCommitMessage")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DayId", "Order")
+                    b.HasIndex("DayId");
+
+                    b.HasIndex("UserId", "DayId")
                         .IsUnique();
 
-                    b.ToTable("LearningTasks", (string)null);
+                    b.ToTable("LibraryEntries", (string)null);
                 });
 
             modelBuilder.Entity("Foundry.Domain.Entities.Module", b =>
@@ -223,6 +214,11 @@ namespace Foundry.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("CurriculumId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("IsFree")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<int>("Order")
                         .HasColumnType("integer");
@@ -238,6 +234,164 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Modules");
+                });
+
+            modelBuilder.Entity("Foundry.Domain.Entities.QuizAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AnswersJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("AttemptedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DayId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DayId");
+
+                    b.HasIndex("EnrollmentId");
+
+                    b.ToTable("QuizAttempts", (string)null);
+                });
+
+            modelBuilder.Entity("Foundry.Domain.Entities.QuizQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CorrectIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("DayId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("OptionsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DayId", "Order")
+                        .IsUnique();
+
+                    b.ToTable("QuizQuestions", (string)null);
+                });
+
+            modelBuilder.Entity("Foundry.Domain.Entities.Step", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("CommitMessageExplanation")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("CommitMessagePattern")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("DayId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RequiresVerification")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SuggestedCommitMessage")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Tip")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DayId", "Order")
+                        .IsUnique();
+
+                    b.ToTable("Steps", (string)null);
+                });
+
+            modelBuilder.Entity("Foundry.Domain.Entities.StepCompletion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CommitMessage")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("CommitSha")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StepId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StepId");
+
+                    b.HasIndex("EnrollmentId", "StepId")
+                        .IsUnique();
+
+                    b.ToTable("StepCompletions", (string)null);
                 });
 
             modelBuilder.Entity("Foundry.Domain.Entities.StreakRecord", b =>
@@ -267,46 +421,6 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("StreakRecords");
-                });
-
-            modelBuilder.Entity("Foundry.Domain.Entities.TaskCompletion", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("CommitMessage")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<string>("CommitSha")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
-
-                    b.Property<DateTimeOffset>("CompletedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("EnrollmentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("LearningTaskId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("TimeZoneId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("LearningTaskId");
-
-                    b.HasIndex("EnrollmentId", "LearningTaskId")
-                        .IsUnique();
-
-                    b.ToTable("TaskCompletions");
                 });
 
             modelBuilder.Entity("Foundry.Domain.Entities.User", b =>
@@ -359,11 +473,11 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
-                    b.Property<Guid>("LearningTaskId")
-                        .HasColumnType("uuid");
-
                     b.Property<int>("Order")
                         .HasColumnType("integer");
+
+                    b.Property<Guid>("StepId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -372,7 +486,7 @@ namespace Foundry.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LearningTaskId", "Order")
+                    b.HasIndex("StepId", "Order")
                         .IsUnique();
 
                     b.ToTable("VerificationChecks");
@@ -457,15 +571,23 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Foundry.Domain.Entities.LearningTask", b =>
+            modelBuilder.Entity("Foundry.Domain.Entities.LibraryEntry", b =>
                 {
                     b.HasOne("Foundry.Domain.Entities.Day", "Day")
-                        .WithMany("Tasks")
+                        .WithMany()
                         .HasForeignKey("DayId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Foundry.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Day");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Foundry.Domain.Entities.Module", b =>
@@ -479,6 +601,66 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                     b.Navigation("Curriculum");
                 });
 
+            modelBuilder.Entity("Foundry.Domain.Entities.QuizAttempt", b =>
+                {
+                    b.HasOne("Foundry.Domain.Entities.Day", "Day")
+                        .WithMany()
+                        .HasForeignKey("DayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Foundry.Domain.Entities.Enrollment", "Enrollment")
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Day");
+
+                    b.Navigation("Enrollment");
+                });
+
+            modelBuilder.Entity("Foundry.Domain.Entities.QuizQuestion", b =>
+                {
+                    b.HasOne("Foundry.Domain.Entities.Day", "Day")
+                        .WithMany("QuizQuestions")
+                        .HasForeignKey("DayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Day");
+                });
+
+            modelBuilder.Entity("Foundry.Domain.Entities.Step", b =>
+                {
+                    b.HasOne("Foundry.Domain.Entities.Day", "Day")
+                        .WithMany("Steps")
+                        .HasForeignKey("DayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Day");
+                });
+
+            modelBuilder.Entity("Foundry.Domain.Entities.StepCompletion", b =>
+                {
+                    b.HasOne("Foundry.Domain.Entities.Enrollment", "Enrollment")
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Foundry.Domain.Entities.Step", "Step")
+                        .WithMany()
+                        .HasForeignKey("StepId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
+
+                    b.Navigation("Step");
+                });
+
             modelBuilder.Entity("Foundry.Domain.Entities.StreakRecord", b =>
                 {
                     b.HasOne("Foundry.Domain.Entities.User", "User")
@@ -490,34 +672,15 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Foundry.Domain.Entities.TaskCompletion", b =>
-                {
-                    b.HasOne("Foundry.Domain.Entities.Enrollment", "Enrollment")
-                        .WithMany()
-                        .HasForeignKey("EnrollmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Foundry.Domain.Entities.LearningTask", "LearningTask")
-                        .WithMany()
-                        .HasForeignKey("LearningTaskId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Enrollment");
-
-                    b.Navigation("LearningTask");
-                });
-
             modelBuilder.Entity("Foundry.Domain.Entities.VerificationCheck", b =>
                 {
-                    b.HasOne("Foundry.Domain.Entities.LearningTask", "LearningTask")
+                    b.HasOne("Foundry.Domain.Entities.Step", "Step")
                         .WithMany("VerificationChecks")
-                        .HasForeignKey("LearningTaskId")
+                        .HasForeignKey("StepId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("LearningTask");
+                    b.Navigation("Step");
                 });
 
             modelBuilder.Entity("Foundry.Domain.Entities.Curriculum", b =>
@@ -527,17 +690,19 @@ namespace Foundry.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Foundry.Domain.Entities.Day", b =>
                 {
-                    b.Navigation("Tasks");
-                });
+                    b.Navigation("QuizQuestions");
 
-            modelBuilder.Entity("Foundry.Domain.Entities.LearningTask", b =>
-                {
-                    b.Navigation("VerificationChecks");
+                    b.Navigation("Steps");
                 });
 
             modelBuilder.Entity("Foundry.Domain.Entities.Module", b =>
                 {
                     b.Navigation("Days");
+                });
+
+            modelBuilder.Entity("Foundry.Domain.Entities.Step", b =>
+                {
+                    b.Navigation("VerificationChecks");
                 });
 #pragma warning restore 612, 618
         }

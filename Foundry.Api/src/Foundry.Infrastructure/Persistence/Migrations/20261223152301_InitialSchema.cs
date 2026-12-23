@@ -1,5 +1,6 @@
 ﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
@@ -28,6 +29,20 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "DataProtectionKeys",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    FriendlyName = table.Column<string>(type: "text", nullable: true),
+                    Xml = table.Column<string>(type: "text", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DataProtectionKeys", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Users",
                 columns: table => new
                 {
@@ -51,7 +66,8 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     CurriculumId = table.Column<Guid>(type: "uuid", nullable: false),
                     Title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Order = table.Column<int>(type: "integer", nullable: false)
+                    Order = table.Column<int>(type: "integer", nullable: false),
+                    IsFree = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false)
                 },
                 constraints: table =>
                 {
@@ -140,7 +156,8 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     ModuleId = table.Column<Guid>(type: "uuid", nullable: false),
                     Title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Summary = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
+                    Summary = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    Concept = table.Column<string>(type: "text", nullable: false),
                     Order = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
@@ -162,7 +179,9 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                     EnrollmentId = table.Column<Guid>(type: "uuid", nullable: false),
                     DayId = table.Column<Guid>(type: "uuid", nullable: false),
                     StartedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    CompletedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
+                    CompletedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    CurrentStepOrder = table.Column<int>(type: "integer", nullable: false, defaultValue: 1),
+                    QuizComplete = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false)
                 },
                 constraints: table =>
                 {
@@ -182,23 +201,76 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "LearningTasks",
+                name: "LibraryEntries",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DayId = table.Column<Guid>(type: "uuid", nullable: false),
+                    UnlockedAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_LibraryEntries", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_LibraryEntries_Days_DayId",
+                        column: x => x.DayId,
+                        principalTable: "Days",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_LibraryEntries_Users_UserId",
+                        column: x => x.UserId,
+                        principalTable: "Users",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "QuizAttempts",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    EnrollmentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DayId = table.Column<Guid>(type: "uuid", nullable: false),
+                    AnswersJson = table.Column<string>(type: "text", nullable: false),
+                    Passed = table.Column<bool>(type: "boolean", nullable: false),
+                    AttemptedAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_QuizAttempts", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_QuizAttempts_Days_DayId",
+                        column: x => x.DayId,
+                        principalTable: "Days",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_QuizAttempts_Enrollments_EnrollmentId",
+                        column: x => x.EnrollmentId,
+                        principalTable: "Enrollments",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "QuizQuestions",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     DayId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Instructions = table.Column<string>(type: "text", nullable: false),
-                    Order = table.Column<int>(type: "integer", nullable: false),
-                    SuggestedCommitMessage = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    CommitMessagePattern = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
-                    CommitMessageExplanation = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false)
+                    Question = table.Column<string>(type: "text", nullable: false),
+                    OptionsJson = table.Column<string>(type: "text", nullable: false),
+                    CorrectIndex = table.Column<int>(type: "integer", nullable: false),
+                    Explanation = table.Column<string>(type: "text", nullable: false),
+                    Order = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_LearningTasks", x => x.Id);
+                    table.PrimaryKey("PK_QuizQuestions", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_LearningTasks_Days_DayId",
+                        name: "FK_QuizQuestions_Days_DayId",
                         column: x => x.DayId,
                         principalTable: "Days",
                         principalColumn: "Id",
@@ -206,12 +278,38 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "TaskCompletions",
+                name: "Steps",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    DayId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Body = table.Column<string>(type: "text", nullable: false),
+                    Tip = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    Order = table.Column<int>(type: "integer", nullable: false),
+                    RequiresVerification = table.Column<bool>(type: "boolean", nullable: false),
+                    SuggestedCommitMessage = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    CommitMessagePattern = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    CommitMessageExplanation = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Steps", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Steps_Days_DayId",
+                        column: x => x.DayId,
+                        principalTable: "Days",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "StepCompletions",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     EnrollmentId = table.Column<Guid>(type: "uuid", nullable: false),
-                    LearningTaskId = table.Column<Guid>(type: "uuid", nullable: false),
+                    StepId = table.Column<Guid>(type: "uuid", nullable: false),
                     CommitSha = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     CommitMessage = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     CompletedAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -219,19 +317,19 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_TaskCompletions", x => x.Id);
+                    table.PrimaryKey("PK_StepCompletions", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_TaskCompletions_Enrollments_EnrollmentId",
+                        name: "FK_StepCompletions_Enrollments_EnrollmentId",
                         column: x => x.EnrollmentId,
                         principalTable: "Enrollments",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_TaskCompletions_LearningTasks_LearningTaskId",
-                        column: x => x.LearningTaskId,
-                        principalTable: "LearningTasks",
+                        name: "FK_StepCompletions_Steps_StepId",
+                        column: x => x.StepId,
+                        principalTable: "Steps",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -239,7 +337,7 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    LearningTaskId = table.Column<Guid>(type: "uuid", nullable: false),
+                    StepId = table.Column<Guid>(type: "uuid", nullable: false),
                     Type = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                     ConfigJson = table.Column<string>(type: "jsonb", nullable: false),
                     Order = table.Column<int>(type: "integer", nullable: false)
@@ -248,9 +346,9 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 {
                     table.PrimaryKey("PK_VerificationChecks", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_VerificationChecks_LearningTasks_LearningTaskId",
-                        column: x => x.LearningTaskId,
-                        principalTable: "LearningTasks",
+                        name: "FK_VerificationChecks_Steps_StepId",
+                        column: x => x.StepId,
+                        principalTable: "Steps",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -289,9 +387,14 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_LearningTasks_DayId_Order",
-                table: "LearningTasks",
-                columns: new[] { "DayId", "Order" },
+                name: "IX_LibraryEntries_DayId",
+                table: "LibraryEntries",
+                column: "DayId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LibraryEntries_UserId_DayId",
+                table: "LibraryEntries",
+                columns: new[] { "UserId", "DayId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
@@ -301,21 +404,43 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_QuizAttempts_DayId",
+                table: "QuizAttempts",
+                column: "DayId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QuizAttempts_EnrollmentId",
+                table: "QuizAttempts",
+                column: "EnrollmentId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QuizQuestions_DayId_Order",
+                table: "QuizQuestions",
+                columns: new[] { "DayId", "Order" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_StepCompletions_EnrollmentId_StepId",
+                table: "StepCompletions",
+                columns: new[] { "EnrollmentId", "StepId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_StepCompletions_StepId",
+                table: "StepCompletions",
+                column: "StepId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Steps_DayId_Order",
+                table: "Steps",
+                columns: new[] { "DayId", "Order" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_StreakRecords_UserId",
                 table: "StreakRecords",
                 column: "UserId",
                 unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_TaskCompletions_EnrollmentId_LearningTaskId",
-                table: "TaskCompletions",
-                columns: new[] { "EnrollmentId", "LearningTaskId" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_TaskCompletions_LearningTaskId",
-                table: "TaskCompletions",
-                column: "LearningTaskId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_GitHubId",
@@ -324,9 +449,9 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_VerificationChecks_LearningTaskId_Order",
+                name: "IX_VerificationChecks_StepId_Order",
                 table: "VerificationChecks",
-                columns: new[] { "LearningTaskId", "Order" },
+                columns: new[] { "StepId", "Order" },
                 unique: true);
         }
 
@@ -337,13 +462,25 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 name: "Badges");
 
             migrationBuilder.DropTable(
+                name: "DataProtectionKeys");
+
+            migrationBuilder.DropTable(
                 name: "DayProgressRecords");
 
             migrationBuilder.DropTable(
-                name: "StreakRecords");
+                name: "LibraryEntries");
 
             migrationBuilder.DropTable(
-                name: "TaskCompletions");
+                name: "QuizAttempts");
+
+            migrationBuilder.DropTable(
+                name: "QuizQuestions");
+
+            migrationBuilder.DropTable(
+                name: "StepCompletions");
+
+            migrationBuilder.DropTable(
+                name: "StreakRecords");
 
             migrationBuilder.DropTable(
                 name: "VerificationChecks");
@@ -352,7 +489,7 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                 name: "Enrollments");
 
             migrationBuilder.DropTable(
-                name: "LearningTasks");
+                name: "Steps");
 
             migrationBuilder.DropTable(
                 name: "Users");

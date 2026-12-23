@@ -14,6 +14,10 @@ public sealed class ModuleConfiguration : IEntityTypeConfiguration<Module>
             .IsRequired()
             .HasMaxLength(200);
 
+        builder.Property(m => m.IsFree)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         // Enforce display order within a curriculum.
         builder.HasIndex(m => new { m.CurriculumId, m.Order }).IsUnique();
 

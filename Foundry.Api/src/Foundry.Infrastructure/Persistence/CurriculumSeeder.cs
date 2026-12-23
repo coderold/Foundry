@@ -1576,15 +1576,21 @@ async function register(eventId: string) {
         string commitMessageExplanation,
         (VerificationCheckType type, string configJson)[] checks)
     {
-        var task = LearningTask.Create(
-            lessonId, title, $"{instructions}\n\n💡 {verificationHint}",
-            order, suggestedCommitMessage, commitMessagePattern, commitMessageExplanation);
+        var step = Step.Create(
+            lessonId,
+            title,
+            $"{instructions}\n\n💡 {verificationHint}",
+            order,
+            requiresVerification: checks.Length > 0,
+            suggestedCommitMessage: suggestedCommitMessage,
+            commitMessagePattern: commitMessagePattern,
+            commitMessageExplanation: commitMessageExplanation);
 
-        db.LearningTasks.Add(task);
+        db.Steps.Add(step);
 
         for (int i = 0; i < checks.Length; i++)
         {
-            var check = VerificationCheck.Create(task.Id, checks[i].type, checks[i].configJson, i + 1);
+            var check = VerificationCheck.Create(step.Id, checks[i].type, checks[i].configJson, i + 1);
             db.VerificationChecks.Add(check);
         }
     }

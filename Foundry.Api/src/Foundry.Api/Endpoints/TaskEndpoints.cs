@@ -9,10 +9,10 @@ public static class TaskEndpoints
 {
     public static IEndpointRouteBuilder MapTaskEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/enrollments/{enrollmentId:guid}/tasks/{taskId:guid}/complete",
+        app.MapPost("/api/enrollments/{enrollmentId:guid}/steps/{stepId:guid}/complete",
             async (
                 Guid enrollmentId,
-                Guid taskId,
+                Guid stepId,
                 CompleteTaskRequest body,
                 ClaimsPrincipal user,
                 ISender sender,
@@ -26,7 +26,7 @@ public static class TaskEndpoints
                 var command = new CompleteTaskCommand(
                     UserId: userId,
                     EnrollmentId: enrollmentId,
-                    TaskId: taskId,
+                    StepId: stepId,
                     CommitSha: body.CommitSha,
                     CommitMessage: body.CommitMessage,
                     CommandOutput: body.CommandOutput,

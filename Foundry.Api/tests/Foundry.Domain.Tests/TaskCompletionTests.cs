@@ -1,45 +1,35 @@
 using Foundry.Domain.Entities;
-using Foundry.Domain.Exceptions;
 
 namespace Foundry.Domain.Tests;
 
-public class TaskCompletionTests
+public class StepCompletionTests
 {
     [Fact]
-    public void Create_HappyPath_ReturnsCompletion()
+    public void Create_ValidInputs_CreatesCompletion()
     {
-        var completion = TaskCompletion.Create(
-            enrollmentId: Guid.NewGuid(),
-            learningTaskId: Guid.NewGuid(),
-            commitSha: "abc1234",
-            commitMessage: "feat(domain): add User entity",
-            timeZoneId: "Asia/Manila",
-            alreadyCompleted: false);
+        var completion = StepCompletion.Create(
+            Guid.NewGuid(), Guid.NewGuid(),
+            "abc1234", "feat(console): add Event class", "UTC");
 
-        Assert.Equal("abc1234", completion.CommitSha);
-        Assert.Equal("Asia/Manila", completion.TimeZoneId);
         Assert.NotEqual(Guid.Empty, completion.Id);
-    }
-
-    [Fact]
-    public void Create_AlreadyCompleted_ThrowsTaskAlreadyCompletedException()
-    {
-        Assert.Throws<TaskAlreadyCompletedException>(() =>
-            TaskCompletion.Create(
-                Guid.NewGuid(), Guid.NewGuid(),
-                "abc1234", "feat: something",
-                "UTC", alreadyCompleted: true));
+        Assert.Equal("abc1234", completion.CommitSha);
     }
 
     [Fact]
     public void Create_EmptyCommitSha_Throws()
     {
         Assert.Throws<ArgumentException>(() =>
-            TaskCompletion.Create(
+            StepCompletion.Create(
                 Guid.NewGuid(), Guid.NewGuid(),
-                commitSha: "",
-                commitMessage: "feat: something",
-                timeZoneId: "UTC",
-                alreadyCompleted: false));
+                "", "feat(console): add Event class", "UTC"));
+    }
+
+    [Fact]
+    public void Create_EmptyTimeZoneId_Throws()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            StepCompletion.Create(
+                Guid.NewGuid(), Guid.NewGuid(),
+                "abc1234", "feat(console): add Event class", ""));
     }
 }

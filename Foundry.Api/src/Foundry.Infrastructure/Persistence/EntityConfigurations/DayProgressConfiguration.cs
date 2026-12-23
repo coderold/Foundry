@@ -10,7 +10,9 @@ public sealed class DayProgressConfiguration : IEntityTypeConfiguration<DayProgr
     {
         builder.HasKey(dp => dp.Id);
 
-        // One progress record per enrollment per day.
+        builder.Property(dp => dp.CurrentStepOrder).IsRequired().HasDefaultValue(1);
+        builder.Property(dp => dp.QuizComplete).IsRequired().HasDefaultValue(false);
+
         builder.HasIndex(dp => new { dp.EnrollmentId, dp.DayId }).IsUnique();
 
         builder.HasOne(dp => dp.Enrollment)

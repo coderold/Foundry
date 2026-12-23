@@ -15,13 +15,11 @@ public sealed class CompleteTaskCommandHandler(
         CompleteTaskCommand request,
         CancellationToken cancellationToken)
     {
-        // Load the task with its verification checks.
-        var task = await db.LearningTasks
-            .Include(t => t.VerificationChecks)
-            .FirstOrDefaultAsync(t => t.Id == request.TaskId, cancellationToken)
-            ?? throw new InvalidOperationException($"Task {request.TaskId} not found.");
+        var step = await db.Steps
+            .Include(s => s.VerificationChecks)
+            .FirstOrDefaultAsync(s => s.Id == request.StepId, cancellationToken)
+            ?? throw new InvalidOperationException($"Step {request.StepId} not found.");
 
-        // Confirm the enrollment belongs to this user.
         var enrollment = await db.Enrollments
             .FirstOrDefaultAsync(
                 e => e.Id == request.EnrollmentId && e.UserId == request.UserId,
@@ -29,9 +27,9 @@ public sealed class CompleteTaskCommandHandler(
             ?? throw new InvalidOperationException($"Enrollment {request.EnrollmentId} not found for this user.");
 
         // Idempotency — return success if already completed.
-        bool alreadyCompleted = await db.TaskCompletions
+        bool alreadyCompleted = await db.StepCompletions
             .AnyAsync(
-                tc => tc.EnrollmentId == request.EnrollmentId && tc.LearningTaskId == request.TaskId,
+                sc => sc.EnrollmentId == request.EnrollmentId && sc.StepId == request.StepId,
                 cancellationToken);
 
         if (alreadyCompleted)
@@ -39,8 +37,8 @@ public sealed class CompleteTaskCommandHandler(
             return new CompleteTaskResult(
                 Passed: true,
                 FailureMessage: null,
-                SuggestedCommitMessage: task.SuggestedCommitMessage,
-                CommitMessageExplanation: task.CommitMessageExplanation);
+                SuggestedCommitMessage: step.SuggestedCommitMessage,
+                CommitMessageExplanation: step.CommitMessageExplanation);
         }
 
         // Run verification checks.
@@ -52,7 +50,7 @@ public sealed class CompleteTaskCommandHandler(
             CommitMessage: request.CommitMessage);
 
         var engineResult = await verificationEngine.RunAsync(
-            task.VerificationChecks, context, cancellationToken);
+            step.VerificationChecks, context, cancellationToken);
 
         if (!engineResult.Passed)
         {
@@ -68,15 +66,14 @@ public sealed class CompleteTaskCommandHandler(
             .FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken)
             ?? throw new InvalidOperationException($"User {request.UserId} not found.");
 
-        var completion = TaskCompletion.Create(
+        var completion = StepCompletion.Create(
             enrollmentId: request.EnrollmentId,
-            learningTaskId: request.TaskId,
+            stepId: request.StepId,
             commitSha: request.CommitSha,
             commitMessage: request.CommitMessage,
-            timeZoneId: user.TimeZoneId,
-            alreadyCompleted: false);
+            timeZoneId: user.TimeZoneId);
 
-        db.TaskCompletions.Add(completion);
+        db.StepCompletions.Add(completion);
 
         // Update streak.
         var streak = await db.StreakRecords
@@ -87,43 +84,37 @@ public sealed class CompleteTaskCommandHandler(
         var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
         streak.RecordActivity(localDate);
 
-        // Mark the day complete if all tasks are now done.
+        // Update or create DayProgress.
+        var progress = await db.DayProgressRecords
+            .FirstOrDefaultAsync(
+                dp => dp.EnrollmentId == request.EnrollmentId && dp.DayId == step.DayId,
+                cancellationToken);
+
+        if (progress is null)
+        {
+            progress = DayProgress.Create(request.EnrollmentId, step.DayId);
+            db.DayProgressRecords.Add(progress);
+        }
+
+        // Advance to next step.
+        progress.AdvanceToStep(step.Order + 1);
+
+        // Check if lesson is fully complete (all verifiable steps done).
         var day = await db.Days
-            .Include(d => d.Tasks)
-            .FirstOrDefaultAsync(d => d.Id == task.DayId, cancellationToken);
+            .Include(d => d.Steps)
+            .FirstOrDefaultAsync(d => d.Id == step.DayId, cancellationToken);
 
         if (day is not null)
         {
-            var allCompletedTaskIds = await db.TaskCompletions
-                .Where(tc => tc.EnrollmentId == request.EnrollmentId)
-                .Select(tc => tc.LearningTaskId)
+            var allCompleted = await db.StepCompletions
+                .Where(sc => sc.EnrollmentId == request.EnrollmentId)
+                .Select(sc => sc.StepId)
                 .ToListAsync(cancellationToken);
 
-            // Include the one we just added (not saved yet).
-            allCompletedTaskIds.Add(request.TaskId);
+            allCompleted.Add(request.StepId);
 
-            if (day.IsComplete(allCompletedTaskIds))
-            {
-                var progress = await db.DayProgressRecords
-                    .FirstOrDefaultAsync(
-                        dp => dp.EnrollmentId == request.EnrollmentId && dp.DayId == day.Id,
-                        cancellationToken);
-
-                if (progress is null)
-                {
-                    progress = DayProgress.Create(request.EnrollmentId, day.Id);
-                    db.DayProgressRecords.Add(progress);
-                }
-
+            if (day.IsComplete(allCompleted))
                 progress.MarkComplete();
-            }
-            else if (!await db.DayProgressRecords.AnyAsync(
-                dp => dp.EnrollmentId == request.EnrollmentId && dp.DayId == day.Id,
-                cancellationToken))
-            {
-                // Day started but not complete — create progress record.
-                db.DayProgressRecords.Add(DayProgress.Create(request.EnrollmentId, day.Id));
-            }
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -131,7 +122,7 @@ public sealed class CompleteTaskCommandHandler(
         return new CompleteTaskResult(
             Passed: true,
             FailureMessage: null,
-            SuggestedCommitMessage: task.SuggestedCommitMessage,
-            CommitMessageExplanation: task.CommitMessageExplanation);
+            SuggestedCommitMessage: step.SuggestedCommitMessage,
+            CommitMessageExplanation: step.CommitMessageExplanation);
     }
 }
