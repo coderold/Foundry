@@ -1,145 +1,142 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { marked } from "marked";
 import type {
   TimelineResult,
-  TimelineModuleDto,
-  TimelineDayDto,
-  TimelineTaskDto,
+  ModuleDto,
+  LessonDto,
+  StepDto,
   StreakDto,
+  GetQuizResult,
+  SubmitQuizResult,
+  LibraryResult,
 } from "../api";
 
-// VS Code webview API
 declare function acquireVsCodeApi(): {
   postMessage(msg: unknown): void;
 };
 const vscode = acquireVsCodeApi();
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-type AppState =
-  | { type: "loading" }
-  | { type: "signed_out" }
-  | { type: "enroll"; username: string; streak: StreakDto }
-  | { type: "timeline"; username: string; streak: StreakDto; timeline: TimelineResult }
-  | { type: "lesson"; username: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number };
-
-interface CheckResult {
-  passed: boolean;
-  message: string | null;
-  suggestedCommitMessage: string | null;
-  commitMessageExplanation: string | null;
+function md(text: string) {
+  return { __html: marked.parse(text, { breaks: true }) as string };
 }
+
+// ── State machine ─────────────────────────────────────────────────────────────
+
+type Screen =
+  | { name: "loading" }
+  | { name: "signed_out" }
+  | { name: "enroll"; username: string; streak: StreakDto }
+  | { name: "modules"; username: string; streak: StreakDto; timeline: TimelineResult }
+  | { name: "step"; username: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number; stepIdx: number }
+  | { name: "quiz"; username: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number }
+  | { name: "quiz_result"; username: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number; result: SubmitQuizResult }
+  | { name: "library"; username: string; streak: StreakDto; timeline: TimelineResult; library: LibraryResult };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function renderMarkdown(md: string): string {
-  return marked.parse(md, { breaks: true }) as string;
-}
-
-function totalLessons(mod: TimelineModuleDto) {
-  return mod.days.length;
-}
-
-function completedLessons(mod: TimelineModuleDto) {
-  return mod.days.filter((d) => d.isComplete).length;
-}
-
-function findActiveLesson(timeline: TimelineResult): [number, number] {
+function findActiveStep(timeline: TimelineResult): [number, number, number] {
   for (let mi = 0; mi < timeline.modules.length; mi++) {
     const mod = timeline.modules[mi];
     for (let li = 0; li < mod.days.length; li++) {
-      if (!mod.days[li].isComplete) return [mi, li];
+      const lesson = mod.days[li];
+      if (!lesson.isComplete || !lesson.quizComplete) {
+        const stepIdx = Math.max(0, (lesson.currentStepOrder ?? 1) - 1);
+        return [mi, li, Math.min(stepIdx, lesson.steps.length - 1)];
+      }
     }
   }
-  // All complete — point to last
   const mi = timeline.modules.length - 1;
-  return [mi, timeline.modules[mi].days.length - 1];
+  const mod = timeline.modules[mi];
+  return [mi, mod.days.length - 1, mod.days[mod.days.length - 1].steps.length - 1];
 }
 
-// ── Components ────────────────────────────────────────────────────────────────
-
-function Spinner() {
-  return (
-    <div style={{ padding: "24px", textAlign: "center", opacity: 0.5 }}>
-      Loading...
-    </div>
-  );
+function completedLessons(mod: ModuleDto) {
+  return mod.days.filter(d => d.isComplete && d.quizComplete).length;
 }
 
-function StreakBar({ streak }: { streak: StreakDto }) {
+// ── Design tokens (VS Code CSS vars) ─────────────────────────────────────────
+
+const c = {
+  bg: "var(--vscode-sideBar-background)",
+  surface: "var(--vscode-editor-background)",
+  border: "var(--vscode-panel-border)",
+  fg: "var(--vscode-foreground)",
+  muted: "var(--vscode-descriptionForeground)",
+  primary: "var(--vscode-button-background)",
+  primaryFg: "var(--vscode-button-foreground)",
+  primaryHover: "var(--vscode-button-hoverBackground)",
+  passed: "var(--vscode-testing-iconPassed)",
+  failed: "var(--vscode-testing-iconFailed)",
+  focus: "var(--vscode-focusBorder)",
+  link: "var(--vscode-textLink-foreground)",
+  listHover: "var(--vscode-list-hoverBackground)",
+};
+
+// ── Primitive components ──────────────────────────────────────────────────────
+
+function Btn({
+  children, onClick, variant = "primary", disabled = false, style = {}
+}: {
+  children: React.ReactNode;
+  onClick?: () => void;
+  variant?: "primary" | "secondary" | "ghost";
+  disabled?: boolean;
+  style?: React.CSSProperties;
+}) {
+  const base: React.CSSProperties = {
+    fontFamily: "inherit",
+    fontSize: "12px",
+    border: "none",
+    borderRadius: "4px",
+    cursor: disabled ? "not-allowed" : "pointer",
+    opacity: disabled ? 0.5 : 1,
+    padding: variant === "ghost" ? "3px 6px" : "7px 14px",
+    ...style,
+  };
+  if (variant === "primary") {
+    return <button style={{ ...base, background: c.primary, color: c.primaryFg }} onClick={onClick} disabled={disabled}>{children}</button>;
+  }
+  if (variant === "secondary") {
+    return <button style={{ ...base, background: c.surface, color: c.fg, border: `1px solid ${c.border}` }} onClick={onClick} disabled={disabled}>{children}</button>;
+  }
+  return <button style={{ ...base, background: "none", color: c.muted }} onClick={onClick} disabled={disabled}>{children}</button>;
+}
+
+function StreakBar({ streak, onLibrary }: { streak: StreakDto; onLibrary: () => void }) {
   const lives = Array.from({ length: 3 }, (_, i) => i < streak.livesRemaining);
   return (
-    <div style={{
-      display: "flex",
-      alignItems: "center",
-      gap: "12px",
-      padding: "8px 12px",
-      background: "var(--vscode-editor-background)",
-      borderBottom: "1px solid var(--vscode-panel-border)",
-      fontSize: "12px",
-    }}>
-      <span style={{ fontWeight: 600 }}>🔥 {streak.currentStreak}</span>
-      <span style={{ opacity: 0.6 }}>streak</span>
-      <span style={{ marginLeft: "auto", display: "flex", gap: "3px" }}>
-        {lives.map((alive, i) => (
-          <span key={i} style={{ opacity: alive ? 1 : 0.25 }}>❤️</span>
-        ))}
+    <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "6px 12px", borderBottom: `1px solid ${c.border}`, fontSize: "11px", background: c.surface }}>
+      <span style={{ fontWeight: 700 }}>🔥 {streak.currentStreak}</span>
+      <span style={{ opacity: 0.5 }}>day streak</span>
+      <span style={{ display: "flex", gap: "2px", marginLeft: "auto" }}>
+        {lives.map((alive, i) => <span key={i} style={{ opacity: alive ? 1 : 0.2 }}>❤️</span>)}
       </span>
+      <button onClick={onLibrary} title="Knowledge Library" style={{ background: "none", border: "none", cursor: "pointer", fontSize: "13px", opacity: 0.7 }}>📚</button>
     </div>
   );
 }
 
-function ModuleProgressStrip({ timeline, activeModuleIdx, onModuleClick }: {
+function ModuleStrip({ timeline, activeModuleIdx, onModuleClick }: {
   timeline: TimelineResult;
   activeModuleIdx: number;
   onModuleClick: (idx: number) => void;
 }) {
   return (
-    <div style={{
-      display: "flex",
-      gap: "4px",
-      padding: "8px 12px",
-      background: "var(--vscode-sideBar-background)",
-      borderBottom: "1px solid var(--vscode-panel-border)",
-      alignItems: "center",
-    }}>
+    <div style={{ display: "flex", gap: "3px", padding: "6px 12px", borderBottom: `1px solid ${c.border}` }}>
       {timeline.modules.map((mod, idx) => {
         const done = completedLessons(mod);
-        const total = totalLessons(mod);
+        const total = mod.days.length;
         const pct = total > 0 ? done / total : 0;
         const isActive = idx === activeModuleIdx;
         return (
           <button
             key={mod.id}
             onClick={() => onModuleClick(idx)}
-            title={`Module ${mod.order}: ${mod.title} (${done}/${total})`}
-            style={{
-              flex: 1,
-              height: "6px",
-              border: "none",
-              borderRadius: "3px",
-              cursor: "pointer",
-              padding: 0,
-              background: isActive
-                ? "var(--vscode-focusBorder)"
-                : pct === 1
-                ? "var(--vscode-testing-iconPassed)"
-                : "var(--vscode-panel-border)",
-              opacity: isActive ? 1 : 0.7,
-              position: "relative",
-              overflow: "hidden",
-            }}
+            title={`M${mod.order}: ${mod.title} (${done}/${total})`}
+            style={{ flex: 1, height: "5px", border: "none", borderRadius: "3px", cursor: "pointer", padding: 0, position: "relative", overflow: "hidden", background: isActive ? c.focus : pct === 1 ? c.passed : c.border, opacity: isActive ? 1 : 0.6 }}
           >
             {pct > 0 && pct < 1 && (
-              <span style={{
-                position: "absolute",
-                left: 0,
-                top: 0,
-                height: "100%",
-                width: `${pct * 100}%`,
-                background: "var(--vscode-testing-iconPassed)",
-                opacity: 0.6,
-              }} />
+              <span style={{ position: "absolute", left: 0, top: 0, height: "100%", width: `${pct * 100}%`, background: c.passed, opacity: 0.5 }} />
             )}
           </button>
         );
@@ -148,23 +145,20 @@ function ModuleProgressStrip({ timeline, activeModuleIdx, onModuleClick }: {
   );
 }
 
+// ── Screens ───────────────────────────────────────────────────────────────────
+
+function LoadingScreen() {
+  return <div style={{ padding: "24px", opacity: 0.5, fontSize: "12px" }}>Loading...</div>;
+}
+
 function SignedOutScreen() {
   return (
     <div style={{ padding: "24px 16px" }}>
-      <div style={{ marginBottom: "16px" }}>
-        <div style={{ fontSize: "16px", fontWeight: 700, marginBottom: "6px" }}>
-          .NET Foundry
-        </div>
-        <div style={{ fontSize: "12px", opacity: 0.7, lineHeight: 1.6 }}>
-          Learn full-stack .NET by building a real project — one task at a time, one commit at a time.
-        </div>
+      <div style={{ fontSize: "15px", fontWeight: 700, marginBottom: "6px" }}>.NET Foundry</div>
+      <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.6, marginBottom: "16px" }}>
+        Learn full-stack .NET by building a real project — one step at a time.
       </div>
-      <button
-        onClick={() => vscode.postMessage({ command: "signIn" })}
-        style={btnStyle("primary")}
-      >
-        Sign in with GitHub
-      </button>
+      <Btn onClick={() => vscode.postMessage({ command: "signIn" })}>Sign in with GitHub</Btn>
     </div>
   );
 }
@@ -172,421 +166,90 @@ function SignedOutScreen() {
 function EnrollScreen({ username, streak }: { username: string; streak: StreakDto }) {
   return (
     <div>
-      <StreakBar streak={streak} />
+      <StreakBar streak={streak} onLibrary={() => {}} />
       <div style={{ padding: "16px" }}>
-        <div style={{ fontSize: "11px", opacity: 0.5, marginBottom: "12px" }}>
-          @{username}
+        <div style={{ fontSize: "11px", color: c.muted, marginBottom: "12px" }}>@{username}</div>
+        <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "6px" }}>Evently</div>
+        <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.6, marginBottom: "16px" }}>
+          Build a real event booking platform. 10 modules from C# basics to a deployed API with a React frontend.
         </div>
-        <div style={{ fontWeight: 700, fontSize: "15px", marginBottom: "8px" }}>
-          Evently
-        </div>
-        <div style={{ fontSize: "12px", opacity: 0.75, lineHeight: 1.6, marginBottom: "16px" }}>
-          Build a real event booking platform. 8 modules covering C#, ASP.NET Core, EF Core, Docker, and React.
-        </div>
-        <button
-          onClick={() => vscode.postMessage({ command: "enroll", curriculumId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890" })}
-          style={btnStyle("primary")}
-        >
-          Start Learning
-        </button>
+        <Btn onClick={() => vscode.postMessage({ command: "enroll", curriculumId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890" })}>
+          Start Learning →
+        </Btn>
       </div>
     </div>
   );
 }
 
-function LessonView({
-  username,
-  streak,
-  timeline,
-  moduleIdx,
-  lessonIdx,
-  onBack,
-  onModuleClick,
-}: {
+function ModuleListScreen({ username, streak, timeline, onSelectLesson, onLibrary }: {
   username: string;
   streak: StreakDto;
   timeline: TimelineResult;
-  moduleIdx: number;
-  lessonIdx: number;
-  onBack: () => void;
-  onModuleClick: (idx: number) => void;
+  onSelectLesson: (mi: number, li: number, si: number) => void;
+  onLibrary: () => void;
 }) {
-  const mod = timeline.modules[moduleIdx];
-  const lesson = mod.days[lessonIdx];
-  const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  // Reset state when lesson changes
-  useEffect(() => {
-    setCheckResult(null);
-    setCopied(false);
-  }, [lesson.id]);
-
-  // Listen for messages from the extension
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data;
-      if (msg.type === "taskComplete") {
-        setCheckResult({
-          passed: true,
-          message: null,
-          suggestedCommitMessage: msg.suggestedCommitMessage,
-          commitMessageExplanation: msg.commitMessageExplanation,
-        });
-        setChecking(false);
-      } else if (msg.type === "checkFailed") {
-        setCheckResult({
-          passed: false,
-          message: msg.message,
-          suggestedCommitMessage: null,
-          commitMessageExplanation: null,
-        });
-        setChecking(false);
-      }
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
-
-  const activeTask = lesson.tasks.find((t) => !t.isComplete) ?? lesson.tasks[lesson.tasks.length - 1];
-
-  function handleCheck() {
-    if (!activeTask) return;
-    setChecking(true);
-    setCheckResult(null);
-    vscode.postMessage({ command: "submitTask", taskId: activeTask.id });
-  }
-
-  function handleCopy(text: string) {
-    vscode.postMessage({ command: "copyToClipboard", text });
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  const doneCount = lesson.tasks.filter((t) => t.isComplete).length;
-  const totalCount = lesson.tasks.length;
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <StreakBar streak={streak} />
-      <ModuleProgressStrip
-        timeline={timeline}
-        activeModuleIdx={moduleIdx}
-        onModuleClick={onModuleClick}
-      />
-
-      {/* Breadcrumb */}
-      <div style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "6px",
-        padding: "8px 12px",
-        fontSize: "11px",
-        opacity: 0.6,
-        borderBottom: "1px solid var(--vscode-panel-border)",
-      }}>
-        <button onClick={onBack} style={btnStyle("ghost", "11px")}>
-          ← Modules
-        </button>
-        <span>/</span>
-        <span>Module {mod.order}</span>
-        <span>/</span>
-        <span style={{ opacity: 1, fontWeight: 600 }}>Lesson {lesson.order}</span>
-      </div>
-
-      <div style={{ flex: 1, overflowY: "auto", padding: "0 0 24px" }}>
-        {/* Lesson header */}
-        <div style={{ padding: "12px 14px 0" }}>
-          <div style={{ fontSize: "14px", fontWeight: 700, marginBottom: "4px" }}>
-            {lesson.title}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <div style={{
-              height: "4px",
-              flex: 1,
-              background: "var(--vscode-panel-border)",
-              borderRadius: "2px",
-              overflow: "hidden",
-            }}>
-              <div style={{
-                height: "100%",
-                width: `${totalCount > 0 ? (doneCount / totalCount) * 100 : 0}%`,
-                background: "var(--vscode-testing-iconPassed)",
-                borderRadius: "2px",
-                transition: "width 0.3s ease",
-              }} />
-            </div>
-            <span style={{ fontSize: "10px", opacity: 0.5, whiteSpace: "nowrap" }}>
-              {doneCount}/{totalCount} tasks
-            </span>
-          </div>
-        </div>
-
-        {/* Concept (markdown) */}
-        {lesson.concept && (
-          <div
-            style={{
-              padding: "12px 14px",
-              fontSize: "12px",
-              lineHeight: 1.7,
-              color: "var(--vscode-foreground)",
-            }}
-            className="concept-content"
-            dangerouslySetInnerHTML={{ __html: renderMarkdown(lesson.concept) }}
-          />
-        )}
-
-        {/* Task separator */}
-        <div style={{
-          margin: "0 14px",
-          borderTop: "1px solid var(--vscode-panel-border)",
-          paddingTop: "12px",
-        }}>
-          {/* Completed tasks */}
-          {lesson.tasks.filter((t) => t.isComplete).map((task) => (
-            <div key={task.id} style={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: "8px",
-              padding: "6px 0",
-              opacity: 0.5,
-            }}>
-              <span style={{ color: "var(--vscode-testing-iconPassed)", marginTop: "1px" }}>✓</span>
-              <span style={{ fontSize: "12px", textDecoration: "line-through" }}>{task.title}</span>
-            </div>
-          ))}
-
-          {/* Active task */}
-          {activeTask && !lesson.isComplete && (
-            <div style={{
-              background: "var(--vscode-editor-background)",
-              border: "1px solid var(--vscode-focusBorder)",
-              borderRadius: "6px",
-              padding: "12px",
-              marginTop: "4px",
-            }}>
-              <div style={{ fontSize: "12px", fontWeight: 600, marginBottom: "8px" }}>
-                {activeTask.title}
-              </div>
-
-              {/* Check result */}
-              {checkResult && (
-                <div style={{
-                  padding: "8px 10px",
-                  borderRadius: "4px",
-                  marginBottom: "10px",
-                  fontSize: "12px",
-                  background: checkResult.passed
-                    ? "color-mix(in srgb, var(--vscode-testing-iconPassed) 15%, transparent)"
-                    : "color-mix(in srgb, var(--vscode-testing-iconFailed) 15%, transparent)",
-                  border: `1px solid ${checkResult.passed ? "var(--vscode-testing-iconPassed)" : "var(--vscode-testing-iconFailed)"}`,
-                  color: checkResult.passed
-                    ? "var(--vscode-testing-iconPassed)"
-                    : "var(--vscode-testing-iconFailed)",
-                  lineHeight: 1.5,
-                }}>
-                  {checkResult.passed ? "✓ All checks passed!" : `✗ ${checkResult.message}`}
-                </div>
-              )}
-
-              {/* Commit guidance — shown after passing */}
-              {checkResult?.passed && checkResult.suggestedCommitMessage && (
-                <div style={{
-                  background: "var(--vscode-sideBar-background)",
-                  border: "1px solid var(--vscode-panel-border)",
-                  borderRadius: "4px",
-                  padding: "10px 12px",
-                  marginBottom: "10px",
-                  fontSize: "12px",
-                }}>
-                  <div style={{ fontWeight: 600, marginBottom: "6px" }}>
-                    Now make your commit
-                  </div>
-                  <div style={{ opacity: 0.8, marginBottom: "8px", lineHeight: 1.5 }}>
-                    {checkResult.commitMessageExplanation}
-                  </div>
-                  <div style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    background: "var(--vscode-editor-background)",
-                    border: "1px solid var(--vscode-panel-border)",
-                    borderRadius: "4px",
-                    padding: "6px 10px",
-                    fontFamily: "var(--vscode-editor-font-family, monospace)",
-                    fontSize: "11px",
-                  }}>
-                    <span style={{ flex: 1, wordBreak: "break-all" }}>
-                      git commit -m "{checkResult.suggestedCommitMessage}"
-                    </span>
-                    <button
-                      onClick={() => handleCopy(`git commit -m "${checkResult.suggestedCommitMessage}"`)}
-                      style={btnStyle("ghost", "11px")}
-                    >
-                      {copied ? "Copied!" : "Copy"}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <button
-                onClick={handleCheck}
-                disabled={checking || lesson.isComplete}
-                style={btnStyle("primary", "12px", checking || lesson.isComplete)}
-              >
-                {checking ? "Checking..." : "Check my work"}
-              </button>
-            </div>
-          )}
-
-          {/* All done */}
-          {lesson.isComplete && (
-            <div style={{
-              padding: "12px",
-              textAlign: "center",
-              fontSize: "12px",
-              color: "var(--vscode-testing-iconPassed)",
-              marginTop: "8px",
-            }}>
-              ✓ Lesson complete
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ModuleListScreen({
-  username,
-  streak,
-  timeline,
-  onSelectLesson,
-}: {
-  username: string;
-  streak: StreakDto;
-  timeline: TimelineResult;
-  onSelectLesson: (moduleIdx: number, lessonIdx: number) => void;
-}) {
-  const [expanded, setExpanded] = useState<number | null>(() => {
-    const [mi] = findActiveLesson(timeline);
+  const [expanded, setExpanded] = useState<number>(() => {
+    const [mi] = findActiveStep(timeline);
     return mi;
   });
 
   return (
     <div>
-      <StreakBar streak={streak} />
+      <StreakBar streak={streak} onLibrary={onLibrary} />
       <div style={{ padding: "10px 12px 4px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ fontSize: "13px", fontWeight: 700 }}>{timeline.curriculumTitle}</div>
-        <div style={{ fontSize: "11px", opacity: 0.5 }}>@{username}</div>
+        <Btn variant="ghost" onClick={() => vscode.postMessage({ command: "signOut" })}>Sign out</Btn>
       </div>
 
       {timeline.modules.map((mod, mi) => {
         const done = completedLessons(mod);
-        const total = totalLessons(mod);
+        const total = mod.days.length;
         const pct = total > 0 ? done / total : 0;
-        const isExpanded = expanded === mi;
+        const isExp = expanded === mi;
 
         return (
-          <div key={mod.id} style={{ borderBottom: "1px solid var(--vscode-panel-border)" }}>
+          <div key={mod.id} style={{ borderBottom: `1px solid ${c.border}` }}>
             <button
-              onClick={() => setExpanded(isExpanded ? null : mi)}
-              style={{
-                width: "100%",
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "10px 12px",
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                color: "var(--vscode-foreground)",
-                textAlign: "left",
-              }}
+              onClick={() => setExpanded(isExp ? -1 : mi)}
+              style={{ width: "100%", display: "flex", alignItems: "center", gap: "8px", padding: "9px 12px", background: "none", border: "none", cursor: "pointer", color: c.fg, textAlign: "left" }}
             >
-              <span style={{
-                width: "20px",
-                height: "20px",
-                borderRadius: "50%",
-                background: pct === 1
-                  ? "var(--vscode-testing-iconPassed)"
-                  : "var(--vscode-panel-border)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "10px",
-                fontWeight: 700,
-                flexShrink: 0,
-                color: pct === 1 ? "#fff" : "var(--vscode-foreground)",
-              }}>
+              <span style={{ width: "20px", height: "20px", borderRadius: "50%", background: pct === 1 ? c.passed : c.border, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "9px", fontWeight: 700, flexShrink: 0, color: pct === 1 ? "#fff" : c.fg }}>
                 {pct === 1 ? "✓" : mod.order}
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "12px", fontWeight: 600, marginBottom: "2px" }}>
-                  {mod.title}
-                </div>
-                <div style={{
-                  height: "3px",
-                  background: "var(--vscode-panel-border)",
-                  borderRadius: "2px",
-                  overflow: "hidden",
-                }}>
-                  <div style={{
-                    height: "100%",
-                    width: `${pct * 100}%`,
-                    background: "var(--vscode-testing-iconPassed)",
-                    borderRadius: "2px",
-                  }} />
+                <div style={{ fontSize: "12px", fontWeight: 600, marginBottom: "2px" }}>{mod.title}</div>
+                <div style={{ height: "3px", background: c.border, borderRadius: "2px", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${pct * 100}%`, background: c.passed, borderRadius: "2px" }} />
                 </div>
               </div>
-              <span style={{ fontSize: "10px", opacity: 0.5 }}>{done}/{total}</span>
-              <span style={{ fontSize: "10px", opacity: 0.4 }}>{isExpanded ? "▲" : "▼"}</span>
+              <span style={{ fontSize: "10px", color: c.muted }}>{done}/{total}</span>
+              <span style={{ fontSize: "10px", color: c.muted }}>{isExp ? "▲" : "▼"}</span>
             </button>
 
-            {isExpanded && (
+            {isExp && (
               <div style={{ padding: "0 12px 8px 42px" }}>
-                {mod.days.map((lesson, li) => (
-                  <button
-                    key={lesson.id}
-                    onClick={() => onSelectLesson(mi, li)}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      width: "100%",
-                      padding: "6px 8px",
-                      background: "none",
-                      border: "none",
-                      cursor: "pointer",
-                      color: "var(--vscode-foreground)",
-                      textAlign: "left",
-                      borderRadius: "4px",
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLButtonElement).style.background =
-                        "var(--vscode-list-hoverBackground)";
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLButtonElement).style.background = "none";
-                    }}
-                  >
-                    <span style={{
-                      fontSize: "11px",
-                      color: lesson.isComplete
-                        ? "var(--vscode-testing-iconPassed)"
-                        : "var(--vscode-panel-border)",
-                    }}>
-                      {lesson.isComplete ? "✓" : "○"}
-                    </span>
-                    <span style={{
-                      fontSize: "12px",
-                      opacity: lesson.isComplete ? 0.6 : 1,
-                    }}>
-                      {lesson.title}
-                    </span>
-                  </button>
-                ))}
+                {mod.days.map((lesson, li) => {
+                  const stepIdx = Math.max(0, (lesson.currentStepOrder ?? 1) - 1);
+                  return (
+                    <button
+                      key={lesson.id}
+                      onClick={() => onSelectLesson(mi, li, Math.min(stepIdx, lesson.steps.length - 1))}
+                      style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", padding: "5px 8px", background: "none", border: "none", cursor: "pointer", color: c.fg, textAlign: "left", borderRadius: "4px" }}
+                      onMouseEnter={e => (e.currentTarget.style.background = c.listHover)}
+                      onMouseLeave={e => (e.currentTarget.style.background = "none")}
+                    >
+                      <span style={{ fontSize: "11px", color: lesson.isComplete && lesson.quizComplete ? c.passed : c.border }}>
+                        {lesson.isComplete && lesson.quizComplete ? "✓" : "○"}
+                      </span>
+                      <span style={{ fontSize: "12px", opacity: lesson.isComplete && lesson.quizComplete ? 0.5 : 1 }}>
+                        {lesson.title}
+                      </span>
+                      {lesson.isComplete && !lesson.quizComplete && (
+                        <span style={{ fontSize: "10px", color: c.link, marginLeft: "auto" }}>quiz →</span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -596,107 +259,514 @@ function ModuleListScreen({
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx, onModules, onModuleClick, onLibrary, onQuiz }: {
+  username: string;
+  streak: StreakDto;
+  timeline: TimelineResult;
+  moduleIdx: number;
+  lessonIdx: number;
+  stepIdx: number;
+  onModules: () => void;
+  onModuleClick: (mi: number) => void;
+  onLibrary: () => void;
+  onQuiz: () => void;
+}) {
+  const mod = timeline.modules[moduleIdx];
+  const lesson = mod.days[lessonIdx];
+  const step = lesson.steps[stepIdx];
 
-function btnStyle(
-  variant: "primary" | "ghost",
-  fontSize = "12px",
-  disabled = false
-): React.CSSProperties {
-  const base: React.CSSProperties = {
-    fontSize,
-    border: "none",
-    borderRadius: "4px",
-    cursor: disabled ? "not-allowed" : "pointer",
-    padding: variant === "primary" ? "7px 14px" : "4px 8px",
-    opacity: disabled ? 0.5 : 1,
-    fontFamily: "inherit",
-  };
-  if (variant === "primary") {
-    return {
-      ...base,
-      background: "var(--vscode-button-background)",
-      color: "var(--vscode-button-foreground)",
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<{ passed: boolean; message: string | null; commitMsg: string | null; commitExpl: string | null } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Reset when step changes
+  useEffect(() => {
+    setCheckResult(null);
+    setCopied(false);
+    setChecking(false);
+    bodyRef.current?.scrollTo(0, 0);
+  }, [step.id]);
+
+  // Listen for check results from extension host
+  useEffect(() => {
+    const handler = (e: MessageEvent) => {
+      const msg = e.data;
+      if (msg.type === "taskComplete") {
+        setCheckResult({ passed: true, message: null, commitMsg: msg.suggestedCommitMessage, commitExpl: msg.commitMessageExplanation });
+        setChecking(false);
+      } else if (msg.type === "checkFailed") {
+        setCheckResult({ passed: false, message: msg.message, commitMsg: null, commitExpl: null });
+        setChecking(false);
+      } else if (msg.type === "stepAlreadyComplete") {
+        setCheckResult({ passed: true, message: null, commitMsg: step.suggestedCommitMessage, commitExpl: step.commitMessageExplanation });
+        setChecking(false);
+      }
     };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, [step.id, step.suggestedCommitMessage, step.commitMessageExplanation]);
+
+  const doneSteps = lesson.steps.filter(s => s.isComplete).length;
+  const totalSteps = lesson.steps.length;
+  const allStepsComplete = lesson.isComplete;
+  const isLastStep = stepIdx === lesson.steps.length - 1;
+
+  function handleCheck() {
+    if (step.isComplete) {
+      setCheckResult({ passed: true, message: null, commitMsg: step.suggestedCommitMessage, commitExpl: step.commitMessageExplanation });
+      return;
+    }
+    setChecking(true);
+    setCheckResult(null);
+    vscode.postMessage({ command: "submitTask", taskId: step.id });
   }
-  return {
-    ...base,
-    background: "none",
-    color: "var(--vscode-foreground)",
-    opacity: disabled ? 0.5 : 0.7,
-  };
+
+  function handleCopy(text: string) {
+    vscode.postMessage({ command: "copyToClipboard", text });
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  function goNext() {
+    if (isLastStep && allStepsComplete) {
+      onQuiz();
+    } else if (!isLastStep) {
+      vscode.postMessage({ command: "navigateStep", moduleIdx, lessonIdx, stepIdx: stepIdx + 1 });
+    }
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
+      <StreakBar streak={streak} onLibrary={onLibrary} />
+      <ModuleStrip timeline={timeline} activeModuleIdx={moduleIdx} onModuleClick={onModuleClick} />
+
+      {/* Breadcrumb */}
+      <div style={{ display: "flex", alignItems: "center", gap: "5px", padding: "6px 12px", borderBottom: `1px solid ${c.border}`, fontSize: "11px", color: c.muted }}>
+        <button onClick={onModules} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0 }}>Modules</button>
+        <span>/</span>
+        <span>M{mod.order}</span>
+        <span>/</span>
+        <span style={{ color: c.fg, fontWeight: 600 }}>{lesson.title}</span>
+      </div>
+
+      {/* Step progress bar */}
+      <div style={{ padding: "8px 12px 0", display: "flex", alignItems: "center", gap: "8px" }}>
+        <div style={{ flex: 1, height: "3px", background: c.border, borderRadius: "2px", overflow: "hidden" }}>
+          <div style={{ height: "100%", width: `${totalSteps > 0 ? (doneSteps / totalSteps) * 100 : 0}%`, background: c.passed, borderRadius: "2px", transition: "width 0.4s ease" }} />
+        </div>
+        <span style={{ fontSize: "10px", color: c.muted, whiteSpace: "nowrap" }}>
+          {stepIdx + 1}/{totalSteps}
+        </span>
+      </div>
+
+      {/* Step dots */}
+      <div style={{ display: "flex", gap: "4px", padding: "6px 12px 8px", borderBottom: `1px solid ${c.border}` }}>
+        {lesson.steps.map((s, i) => (
+          <button
+            key={s.id}
+            onClick={() => vscode.postMessage({ command: "navigateStep", moduleIdx, lessonIdx, stepIdx: i })}
+            title={s.title}
+            style={{ width: "8px", height: "8px", borderRadius: "50%", border: "none", cursor: "pointer", padding: 0, background: s.isComplete ? c.passed : i === stepIdx ? c.focus : c.border, flexShrink: 0 }}
+          />
+        ))}
+      </div>
+
+      {/* Scrollable content */}
+      <div ref={bodyRef} style={{ flex: 1, overflowY: "auto", padding: "12px 14px 24px" }}>
+        {/* Step title */}
+        <div style={{ fontWeight: 700, fontSize: "13px", marginBottom: "10px" }}>{step.title}</div>
+
+        {/* Body markdown */}
+        <div className="step-body" dangerouslySetInnerHTML={md(step.body)} />
+
+        {/* Tip */}
+        {step.tip && (
+          <div style={{ margin: "10px 0", padding: "8px 10px", background: c.surface, border: `1px solid ${c.border}`, borderLeft: `3px solid ${c.link}`, borderRadius: "4px", fontSize: "11px", color: c.muted }}>
+            💡 {step.tip}
+          </div>
+        )}
+
+        {/* Check result */}
+        {checkResult && (
+          <div style={{ margin: "10px 0", padding: "10px 12px", borderRadius: "5px", fontSize: "12px", lineHeight: 1.5, border: `1px solid ${checkResult.passed ? c.passed : c.failed}`, background: checkResult.passed ? "color-mix(in srgb, var(--vscode-testing-iconPassed) 10%, transparent)" : "color-mix(in srgb, var(--vscode-testing-iconFailed) 10%, transparent)" }}>
+            {checkResult.passed ? (
+              <>
+                <div style={{ color: c.passed, fontWeight: 600, marginBottom: "4px" }}>✓ All checks passed!</div>
+                {checkResult.commitMsg && (
+                  <div style={{ marginTop: "8px" }}>
+                    <div style={{ color: c.fg, fontWeight: 600, marginBottom: "4px" }}>Now commit your work:</div>
+                    {checkResult.commitExpl && (
+                      <div style={{ color: c.muted, marginBottom: "8px", fontSize: "11px" }}>{checkResult.commitExpl}</div>
+                    )}
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", background: c.surface, border: `1px solid ${c.border}`, borderRadius: "4px", padding: "6px 10px" }}>
+                      <code style={{ flex: 1, fontSize: "11px", fontFamily: "var(--vscode-editor-font-family, monospace)", wordBreak: "break-all", color: c.fg }}>
+                        git commit -m "{checkResult.commitMsg}"
+                      </code>
+                      <Btn variant="ghost" onClick={() => handleCopy(`git commit -m "${checkResult.commitMsg}"`)}>
+                        {copied ? "✓" : "Copy"}
+                      </Btn>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div style={{ color: c.failed }}>✗ {checkResult.message || "Check failed."}</div>
+            )}
+          </div>
+        )}
+
+        {/* Actions */}
+        <div style={{ display: "flex", gap: "8px", marginTop: "12px", flexWrap: "wrap" }}>
+          {step.requiresVerification && !step.isComplete ? (
+            <Btn onClick={handleCheck} disabled={checking}>
+              {checking ? "Checking..." : "Check my work"}
+            </Btn>
+          ) : null}
+
+          {/* Next step / go to quiz */}
+          {(step.isComplete || !step.requiresVerification) && (
+            <Btn
+              variant={isLastStep && allStepsComplete ? "primary" : "secondary"}
+              onClick={goNext}
+              disabled={isLastStep && (!allStepsComplete)}
+            >
+              {isLastStep && allStepsComplete
+                ? "Take the quiz →"
+                : isLastStep
+                ? "Complete all steps first"
+                : "Next step →"}
+            </Btn>
+          )}
+
+          {/* Skip for read-only steps */}
+          {!step.requiresVerification && !isLastStep && (
+            <Btn variant="secondary" onClick={goNext}>Next step →</Btn>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QuizScreen({ lesson, enrollmentId, onResult, onBack }: {
+  lesson: LessonDto;
+  enrollmentId: string;
+  onResult: (result: SubmitQuizResult) => void;
+  onBack: () => void;
+}) {
+  const [quiz, setQuiz] = useState<GetQuizResult | null>(null);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    vscode.postMessage({ command: "getQuiz", enrollmentId, lessonId: lesson.id });
+
+    const handler = (e: MessageEvent) => {
+      const msg = e.data;
+      if (msg.type === "quizLoaded") {
+        setQuiz(msg.quiz);
+        setLoading(false);
+      }
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, [lesson.id, enrollmentId]);
+
+  if (loading) return <div style={{ padding: "24px", opacity: 0.5, fontSize: "12px" }}>Loading quiz...</div>;
+  if (!quiz) return null;
+
+  if (quiz.alreadyPassed) {
+    return (
+      <div style={{ padding: "16px" }}>
+        <div style={{ color: c.passed, fontWeight: 700, marginBottom: "8px" }}>✓ Already passed this quiz</div>
+        <Btn onClick={onBack}>Back</Btn>
+      </div>
+    );
+  }
+
+  const allAnswered = quiz.questions.length > 0 && quiz.questions.every((_, i) => answers[i] !== undefined);
+
+  function handleSubmit() {
+    if (!quiz) return;
+    setSubmitting(true);
+    const ans = quiz.questions.map((_, i) => answers[i] ?? 0);
+    vscode.postMessage({ command: "submitQuiz", enrollmentId, lessonId: lesson.id, answers: ans });
+
+    const handler = (e: MessageEvent) => {
+      const msg = e.data;
+      if (msg.type === "quizResult") {
+        window.removeEventListener("message", handler);
+        onResult(msg.result);
+        setSubmitting(false);
+      }
+    };
+    window.addEventListener("message", handler);
+  }
+
+  return (
+    <div style={{ padding: "12px 14px 24px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0 }}>← Back</button>
+        <div style={{ fontWeight: 700, fontSize: "13px" }}>Quick check — {quiz.questions.length} questions</div>
+      </div>
+
+      {quiz.questions.map((q, qi) => (
+        <div key={q.id} style={{ marginBottom: "16px", padding: "12px", background: c.surface, border: `1px solid ${c.border}`, borderRadius: "6px" }}>
+          <div style={{ fontSize: "12px", fontWeight: 600, marginBottom: "10px", lineHeight: 1.5 }}>{q.question}</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+            {q.options.map((opt, oi) => {
+              const selected = answers[qi] === oi;
+              return (
+                <button
+                  key={oi}
+                  onClick={() => setAnswers(prev => ({ ...prev, [qi]: oi }))}
+                  style={{ display: "flex", alignItems: "flex-start", gap: "8px", padding: "8px 10px", background: selected ? "color-mix(in srgb, var(--vscode-focusBorder) 15%, transparent)" : "none", border: `1px solid ${selected ? c.focus : c.border}`, borderRadius: "4px", cursor: "pointer", textAlign: "left", color: c.fg, fontSize: "12px", lineHeight: 1.5 }}
+                >
+                  <span style={{ width: "16px", height: "16px", borderRadius: "50%", border: `2px solid ${selected ? c.focus : c.border}`, flexShrink: 0, marginTop: "1px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    {selected && <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: c.focus, display: "block" }} />}
+                  </span>
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+
+      <Btn onClick={handleSubmit} disabled={!allAnswered || submitting}>
+        {submitting ? "Submitting..." : "Submit answers"}
+      </Btn>
+    </div>
+  );
+}
+
+function QuizResultScreen({ result, lessonTitle, onContinue, onRetry }: {
+  result: SubmitQuizResult;
+  lessonTitle: string;
+  onContinue: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <div style={{ padding: "16px 14px 24px" }}>
+      <div style={{ textAlign: "center", padding: "16px 0 12px" }}>
+        <div style={{ fontSize: "28px", marginBottom: "6px" }}>{result.passed ? "🎉" : "🤔"}</div>
+        <div style={{ fontWeight: 700, fontSize: "14px", color: result.passed ? c.passed : c.failed, marginBottom: "4px" }}>
+          {result.passed ? "Lesson complete!" : `${result.score}/${result.total} correct`}
+        </div>
+        <div style={{ fontSize: "12px", color: c.muted }}>
+          {result.passed ? `${lessonTitle} added to your library` : "Review the feedback and try again"}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px", margin: "12px 0" }}>
+        {result.feedback.map((f, i) => (
+          <div key={f.questionId} style={{ padding: "10px 12px", background: c.surface, border: `1px solid ${f.correct ? c.passed : c.failed}`, borderRadius: "5px", fontSize: "12px" }}>
+            <div style={{ display: "flex", gap: "6px", marginBottom: "4px" }}>
+              <span style={{ color: f.correct ? c.passed : c.failed }}>{f.correct ? "✓" : "✗"}</span>
+              <span style={{ fontWeight: 600, lineHeight: 1.4 }}>{f.question}</span>
+            </div>
+            {!f.correct && (
+              <div style={{ color: c.muted, fontSize: "11px", marginLeft: "18px", marginBottom: "4px" }}>
+                Your answer: <span style={{ color: c.failed }}>{f.chosenIndex + 1}</span> · Correct: <span style={{ color: c.passed }}>{f.correctIndex + 1}</span>
+              </div>
+            )}
+            <div style={{ color: c.muted, fontSize: "11px", marginLeft: "18px", lineHeight: 1.5 }}>{f.explanation}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", gap: "8px" }}>
+        {result.passed ? (
+          <Btn onClick={onContinue}>Continue →</Btn>
+        ) : (
+          <>
+            <Btn onClick={onRetry} variant="secondary">Try again</Btn>
+            <Btn onClick={onContinue}>Continue anyway</Btn>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LibraryScreen({ library, onBack }: {
+  library: LibraryResult;
+  onBack: () => void;
+}) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  if (library.modules.length === 0) {
+    return (
+      <div style={{ padding: "16px" }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0, marginBottom: "12px", display: "block" }}>← Back</button>
+        <div style={{ fontWeight: 700, fontSize: "13px", marginBottom: "8px" }}>📚 Knowledge Library</div>
+        <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.6 }}>
+          Complete lessons and pass quizzes to unlock concepts here.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 12px", borderBottom: `1px solid ${c.border}` }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0 }}>←</button>
+        <div style={{ fontWeight: 700, fontSize: "13px" }}>📚 Knowledge Library</div>
+        <span style={{ fontSize: "11px", color: c.muted, marginLeft: "auto" }}>
+          {library.modules.reduce((n, m) => n + m.entries.length, 0)} concepts unlocked
+        </span>
+      </div>
+
+      {library.modules.map(mod => (
+        <div key={mod.id} style={{ borderBottom: `1px solid ${c.border}` }}>
+          <div style={{ padding: "8px 12px", fontSize: "11px", fontWeight: 700, color: c.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            {mod.title}
+          </div>
+          {mod.entries.map(entry => (
+            <div key={entry.lessonId} style={{ borderTop: `1px solid ${c.border}` }}>
+              <button
+                onClick={() => setExpanded(expanded === entry.lessonId ? null : entry.lessonId)}
+                style={{ width: "100%", display: "flex", alignItems: "center", gap: "8px", padding: "8px 12px 8px 20px", background: "none", border: "none", cursor: "pointer", color: c.fg, textAlign: "left" }}
+              >
+                <span style={{ color: c.passed, fontSize: "11px" }}>✓</span>
+                <span style={{ fontSize: "12px", flex: 1 }}>{entry.lessonTitle}</span>
+                <span style={{ fontSize: "10px", color: c.muted }}>{expanded === entry.lessonId ? "▲" : "▼"}</span>
+              </button>
+              {expanded === entry.lessonId && (
+                <div
+                  className="step-body"
+                  style={{ padding: "0 12px 12px 20px", fontSize: "11px" }}
+                  dangerouslySetInnerHTML={md(entry.concept)}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 // ── Root App ──────────────────────────────────────────────────────────────────
 
 export function App() {
-  const [state, setState] = useState<AppState>({ type: "loading" });
+  const [screen, setScreen] = useState<Screen>({ name: "loading" });
+  const [library, setLibrary] = useState<LibraryResult | null>(null);
+  const [showLibrary, setShowLibrary] = useState(false);
 
   useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const msg = event.data;
+    const handler = (e: MessageEvent) => {
+      const msg = e.data;
       switch (msg.type) {
         case "signedOut":
-          setState({ type: "signed_out" });
+          setScreen({ name: "signed_out" });
           break;
         case "enroll":
-          setState({ type: "enroll", username: msg.username, streak: msg.streak });
+          setScreen({ name: "enroll", username: msg.username, streak: msg.streak });
           break;
         case "timeline": {
-          const [mi, li] = findActiveLesson(msg.timeline);
-          setState({
-            type: "lesson",
-            username: msg.username,
-            streak: msg.streak,
-            timeline: msg.timeline,
-            moduleIdx: mi,
-            lessonIdx: li,
-          });
+          const [mi, li, si] = findActiveStep(msg.timeline);
+          setScreen({ name: "step", username: msg.username, streak: msg.streak, timeline: msg.timeline, moduleIdx: mi, lessonIdx: li, stepIdx: si });
           break;
         }
+        case "navigateStep":
+          setScreen(prev => prev.name === "step" ? { ...prev, moduleIdx: msg.moduleIdx, lessonIdx: msg.lessonIdx, stepIdx: msg.stepIdx } : prev);
+          break;
         case "streakUpdate":
-          setState((prev) => {
-            if (prev.type === "lesson" || prev.type === "timeline" || prev.type === "enroll") {
-              return { ...prev, streak: msg.streak };
-            }
-            return prev;
-          });
+          setScreen(prev => "streak" in prev ? { ...prev, streak: msg.streak } : prev);
+          break;
+        case "libraryLoaded":
+          setLibrary(msg.library);
           break;
       }
     };
     window.addEventListener("message", handler);
-    // Tell the extension the webview is ready
     vscode.postMessage({ command: "ready" });
     return () => window.removeEventListener("message", handler);
   }, []);
 
-  if (state.type === "loading") return <Spinner />;
-  if (state.type === "signed_out") return <SignedOutScreen />;
-  if (state.type === "enroll") return <EnrollScreen username={state.username} streak={state.streak} />;
+  // Show library overlay
+  if (showLibrary && library && screen.name !== "loading" && screen.name !== "signed_out") {
+    return <LibraryScreen library={library} onBack={() => setShowLibrary(false)} />;
+  }
 
-  if (state.type === "timeline") {
+  if (screen.name === "loading") return <LoadingScreen />;
+  if (screen.name === "signed_out") return <SignedOutScreen />;
+  if (screen.name === "enroll") return <EnrollScreen username={screen.username} streak={screen.streak} />;
+
+  const { username, streak, timeline } = screen as Extract<Screen, { timeline: TimelineResult }>;
+
+  function openLibrary() {
+    vscode.postMessage({ command: "loadLibrary" });
+    setShowLibrary(true);
+  }
+
+  function goModules() {
+    setScreen({ name: "modules", username, streak, timeline });
+  }
+
+  if (screen.name === "modules") {
     return (
       <ModuleListScreen
-        username={state.username}
-        streak={state.streak}
-        timeline={state.timeline}
-        onSelectLesson={(mi, li) =>
-          setState({ ...state, type: "lesson", moduleIdx: mi, lessonIdx: li })
-        }
+        username={username}
+        streak={streak}
+        timeline={timeline}
+        onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })}
+        onLibrary={openLibrary}
       />
     );
   }
 
-  if (state.type === "lesson") {
+  if (screen.name === "step") {
+    const { moduleIdx, lessonIdx, stepIdx } = screen;
     return (
-      <LessonView
-        username={state.username}
-        streak={state.streak}
-        timeline={state.timeline}
-        moduleIdx={state.moduleIdx}
-        lessonIdx={state.lessonIdx}
-        onBack={() => setState({ ...state, type: "timeline" })}
-        onModuleClick={(mi) => setState({ ...state, moduleIdx: mi, lessonIdx: 0 })}
+      <StepScreen
+        username={username}
+        streak={streak}
+        timeline={timeline}
+        moduleIdx={moduleIdx}
+        lessonIdx={lessonIdx}
+        stepIdx={stepIdx}
+        onModules={goModules}
+        onModuleClick={mi => {
+          const mod = timeline.modules[mi];
+          const li = Math.max(0, mod.days.findIndex(d => !d.isComplete || !d.quizComplete));
+          const lesson = mod.days[li === -1 ? 0 : li];
+          const si = Math.max(0, (lesson.currentStepOrder ?? 1) - 1);
+          setScreen({ ...screen, moduleIdx: mi, lessonIdx: li === -1 ? 0 : li, stepIdx: Math.min(si, lesson.steps.length - 1) });
+        }}
+        onLibrary={openLibrary}
+        onQuiz={() => setScreen({ ...screen, name: "quiz" })}
+      />
+    );
+  }
+
+  if (screen.name === "quiz") {
+    const { moduleIdx, lessonIdx } = screen;
+    const lesson = timeline.modules[moduleIdx].days[lessonIdx];
+    return (
+      <QuizScreen
+        lesson={lesson}
+        enrollmentId={timeline.enrollmentId}
+        onResult={result => setScreen({ ...screen, name: "quiz_result", result })}
+        onBack={() => setScreen({ ...screen, name: "step", stepIdx: lesson.steps.length - 1 })}
+      />
+    );
+  }
+
+  if (screen.name === "quiz_result") {
+    const { moduleIdx, lessonIdx, result } = screen;
+    const lesson = timeline.modules[moduleIdx].days[lessonIdx];
+    return (
+      <QuizResultScreen
+        result={result}
+        lessonTitle={lesson.title}
+        onContinue={() => {
+          vscode.postMessage({ command: "refresh" });
+        }}
+        onRetry={() => setScreen({ ...screen, name: "quiz" })}
       />
     );
   }

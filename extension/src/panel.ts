@@ -1,8 +1,12 @@
 import * as vscode from "vscode";
 import * as path from "path";
 import * as fs from "fs";
-import { AuthService, AuthUser } from "./auth";
-import { getTimeline, getStreak, enroll, completeTask, TimelineResult } from "./api";
+import { AuthService } from "./auth";
+import {
+  getTimeline, getStreak, enroll, completeStep,
+  getQuiz, submitQuiz, getLibrary,
+  TimelineResult,
+} from "./api";
 import { runVerification, watchForCommit } from "./verification";
 
 export class FoundryPanel {
@@ -26,7 +30,6 @@ export class FoundryPanel {
       this.disposables
     );
 
-    // Watch for new commits
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (workspaceRoot) {
       const watcher = watchForCommit(workspaceRoot, (sha, message) => {
@@ -55,12 +58,7 @@ export class FoundryPanel {
         try {
           this.timeline = await getTimeline(user.token, curriculumId);
           this.enrollmentId = this.timeline.enrollmentId;
-          this.post({
-            type: "timeline",
-            username: user.username,
-            streak,
-            timeline: this.timeline,
-          });
+          this.post({ type: "timeline", username: user.username, streak, timeline: this.timeline });
           return;
         } catch {
           this.context.globalState.update("foundry.curriculumId", undefined);
@@ -89,7 +87,19 @@ export class FoundryPanel {
         await this.handleEnroll(msg.curriculumId as string);
         break;
       case "submitTask":
-        await this.handleSubmitTask(msg.taskId as string);
+        await this.handleSubmitStep(msg.taskId as string);
+        break;
+      case "navigateStep":
+        this.post({ type: "navigateStep", moduleIdx: msg.moduleIdx, lessonIdx: msg.lessonIdx, stepIdx: msg.stepIdx });
+        break;
+      case "getQuiz":
+        await this.handleGetQuiz(msg.enrollmentId as string, msg.lessonId as string);
+        break;
+      case "submitQuiz":
+        await this.handleSubmitQuiz(msg.enrollmentId as string, msg.lessonId as string, msg.answers as number[]);
+        break;
+      case "loadLibrary":
+        await this.handleLoadLibrary();
         break;
       case "copyToClipboard":
         await vscode.env.clipboard.writeText(msg.text as string);
@@ -115,7 +125,6 @@ export class FoundryPanel {
   private async handleEnroll(curriculumId: string) {
     const user = await this.auth.getUser();
     if (!user) return;
-
     try {
       const result = await enroll(user.token, curriculumId);
       this.enrollmentId = result.enrollmentId;
@@ -126,17 +135,30 @@ export class FoundryPanel {
     }
   }
 
-  private async handleSubmitTask(taskId: string) {
-    if (!this.enrollmentId || !this.timeline) return;
+  private async handleSubmitStep(stepId: string) {
+    if (!this.enrollmentId) return;
 
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (!workspaceRoot) {
-      vscode.window.showErrorMessage("Open a workspace folder first.");
+      vscode.window.showErrorMessage("Open your project folder in VS Code first.");
       return;
     }
 
     const user = await this.auth.getUser();
     if (!user) return;
+
+    // Check if already complete — return success immediately
+    if (this.timeline) {
+      const step = this.timeline.modules
+        .flatMap(m => m.days)
+        .flatMap(d => d.steps)
+        .find(s => s.id === stepId);
+
+      if (step?.isComplete) {
+        this.post({ type: "stepAlreadyComplete" });
+        return;
+      }
+    }
 
     try {
       const { passed, failureMessage, payload } = await runVerification([], workspaceRoot);
@@ -146,12 +168,7 @@ export class FoundryPanel {
         return;
       }
 
-      const result = await completeTask(
-        user.token,
-        this.enrollmentId,
-        taskId,
-        payload
-      );
+      const result = await completeStep(user.token, this.enrollmentId, stepId, payload);
 
       if (!result.passed) {
         this.post({ type: "checkFailed", message: result.failureMessage });
@@ -160,36 +177,76 @@ export class FoundryPanel {
 
       this.post({
         type: "taskComplete",
-        taskId,
+        taskId: stepId,
         suggestedCommitMessage: result.suggestedCommitMessage,
         commitMessageExplanation: result.commitMessageExplanation,
       });
 
-      // Refresh timeline in background after a short delay
+      // Refresh timeline in background
       setTimeout(async () => {
-        const streak = await getStreak(user.token).catch(() => null);
-        if (streak) this.post({ type: "streakUpdate", streak });
-        this.timeline = await getTimeline(
-          user.token,
-          this.context.globalState.get<string>("foundry.curriculumId")!
-        ).catch(() => this.timeline);
-      }, 1500);
+        try {
+          const streak = await getStreak(user.token);
+          this.post({ type: "streakUpdate", streak });
+
+          const curriculumId = this.context.globalState.get<string>("foundry.curriculumId")!;
+          this.timeline = await getTimeline(user.token, curriculumId);
+          this.enrollmentId = this.timeline.enrollmentId;
+        } catch { /* silent */ }
+      }, 1000);
 
     } catch (err: unknown) {
       this.post({ type: "checkFailed", message: (err as Error).message });
     }
   }
 
-  private getHtml(): string {
-    const webview = this.view.webview;
+  private async handleGetQuiz(enrollmentId: string, lessonId: string) {
+    const user = await this.auth.getUser();
+    if (!user) return;
+    try {
+      const quiz = await getQuiz(user.token, enrollmentId, lessonId);
+      this.post({ type: "quizLoaded", quiz });
+    } catch (err: unknown) {
+      vscode.window.showErrorMessage(`Failed to load quiz: ${(err as Error).message}`);
+    }
+  }
 
-    // In production the bundled webview.js is next to extension.js in dist/
+  private async handleSubmitQuiz(enrollmentId: string, lessonId: string, answers: number[]) {
+    const user = await this.auth.getUser();
+    if (!user) return;
+    try {
+      const result = await submitQuiz(user.token, enrollmentId, lessonId, answers);
+      this.post({ type: "quizResult", result });
+
+      // Refresh timeline so progress is updated
+      setTimeout(async () => {
+        try {
+          const curriculumId = this.context.globalState.get<string>("foundry.curriculumId")!;
+          this.timeline = await getTimeline(user.token, curriculumId);
+        } catch { /* silent */ }
+      }, 500);
+    } catch (err: unknown) {
+      vscode.window.showErrorMessage(`Failed to submit quiz: ${(err as Error).message}`);
+    }
+  }
+
+  private async handleLoadLibrary() {
+    const user = await this.auth.getUser();
+    if (!user) return;
+    try {
+      const library = await getLibrary(user.token);
+      this.post({ type: "libraryLoaded", library });
+    } catch (err: unknown) {
+      vscode.window.showErrorMessage(`Failed to load library: ${(err as Error).message}`);
+    }
+  }
+
+  private getHtml(): string {
     const distPath = path.join(this.context.extensionPath, "dist", "webview.js");
     let script = "";
     try {
       script = fs.readFileSync(distPath, "utf-8");
     } catch {
-      script = "console.error('webview.js not found')";
+      script = "console.error('.NET Foundry: webview.js not found — rebuild the extension')";
     }
 
     return `<!DOCTYPE html>
@@ -200,75 +257,25 @@ export class FoundryPanel {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: var(--vscode-font-family);
-    font-size: var(--vscode-font-size);
-    color: var(--vscode-foreground);
-    background: var(--vscode-sideBar-background);
-    overflow-x: hidden;
-  }
+  body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-sideBar-background); overflow-x: hidden; }
   button { font-family: inherit; }
   a { color: var(--vscode-textLink-foreground); }
 
-  /* Markdown concept styles */
-  .concept-content h1 { font-size: 14px; font-weight: 700; margin: 12px 0 8px; }
-  .concept-content h2 { font-size: 13px; font-weight: 600; margin: 10px 0 6px; }
-  .concept-content h3 { font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
-  .concept-content p { margin-bottom: 8px; }
-  .concept-content ul, .concept-content ol { padding-left: 18px; margin-bottom: 8px; }
-  .concept-content li { margin-bottom: 3px; }
-  .concept-content code {
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 11px;
-    background: var(--vscode-editor-background);
-    border: 1px solid var(--vscode-panel-border);
-    border-radius: 3px;
-    padding: 1px 4px;
-  }
-  .concept-content pre {
-    background: var(--vscode-editor-background);
-    border: 1px solid var(--vscode-panel-border);
-    border-radius: 4px;
-    padding: 10px 12px;
-    overflow-x: auto;
-    margin-bottom: 10px;
-    font-size: 11px;
-    font-family: var(--vscode-editor-font-family, monospace);
-    line-height: 1.6;
-  }
-  .concept-content pre code {
-    background: none;
-    border: none;
-    padding: 0;
-    font-size: inherit;
-  }
-  .concept-content blockquote {
-    border-left: 3px solid var(--vscode-focusBorder);
-    padding-left: 10px;
-    margin: 8px 0;
-    opacity: 0.85;
-    font-style: italic;
-  }
-  .concept-content table {
-    border-collapse: collapse;
-    width: 100%;
-    margin-bottom: 10px;
-    font-size: 11px;
-  }
-  .concept-content th, .concept-content td {
-    border: 1px solid var(--vscode-panel-border);
-    padding: 4px 8px;
-    text-align: left;
-  }
-  .concept-content th {
-    background: var(--vscode-editor-background);
-    font-weight: 600;
-  }
-  .concept-content hr {
-    border: none;
-    border-top: 1px solid var(--vscode-panel-border);
-    margin: 12px 0;
-  }
+  .step-body h1 { font-size: 14px; font-weight: 700; margin: 14px 0 8px; }
+  .step-body h2 { font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+  .step-body h3 { font-size: 12px; font-weight: 600; margin: 10px 0 4px; }
+  .step-body p { font-size: 12px; line-height: 1.65; margin-bottom: 8px; }
+  .step-body ul, .step-body ol { padding-left: 16px; margin-bottom: 8px; font-size: 12px; }
+  .step-body li { margin-bottom: 3px; line-height: 1.6; }
+  .step-body code { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; background: var(--vscode-editor-background); border: 1px solid var(--vscode-panel-border); border-radius: 3px; padding: 1px 4px; }
+  .step-body pre { background: var(--vscode-editor-background); border: 1px solid var(--vscode-panel-border); border-radius: 5px; padding: 10px 12px; overflow-x: auto; margin-bottom: 10px; font-size: 11px; font-family: var(--vscode-editor-font-family, monospace); line-height: 1.65; }
+  .step-body pre code { background: none; border: none; padding: 0; font-size: inherit; }
+  .step-body blockquote { border-left: 3px solid var(--vscode-focusBorder); padding: 4px 0 4px 10px; margin: 8px 0; color: var(--vscode-descriptionForeground); font-size: 12px; }
+  .step-body table { border-collapse: collapse; width: 100%; margin-bottom: 10px; font-size: 11px; }
+  .step-body th, .step-body td { border: 1px solid var(--vscode-panel-border); padding: 5px 8px; text-align: left; }
+  .step-body th { background: var(--vscode-editor-background); font-weight: 600; }
+  .step-body hr { border: none; border-top: 1px solid var(--vscode-panel-border); margin: 12px 0; }
+  .step-body strong { font-weight: 700; }
   #root { min-height: 100vh; }
 </style>
 </head>

@@ -2,7 +2,7 @@
   "name": "dotnet-foundry",
   "displayName": ".NET Foundry",
   "description": "Learn full-stack .NET development by building a real project, one task at a time.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "coderold67",
   "engines": {
     "vscode": "^1.90.0"
