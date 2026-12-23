@@ -2,6 +2,12 @@ import * as vscode from "vscode";
 
 // ── DTOs matching the API responses ──────────────────────────────────────────
 
+export interface VerificationCheckDto {
+  type: "CommandSucceeds" | "FileExists" | "FileContains" | "PatternMatches";
+  configJson: string;
+  order: number;
+}
+
 export interface StepDto {
   id: string;
   title: string;
@@ -13,6 +19,7 @@ export interface StepDto {
   commitSha: string | null;
   suggestedCommitMessage: string;
   commitMessageExplanation: string;
+  verificationChecks: VerificationCheckDto[];
 }
 
 export interface LessonDto {

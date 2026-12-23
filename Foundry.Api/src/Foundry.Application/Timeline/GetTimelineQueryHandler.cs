@@ -14,6 +14,7 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
                 .ThenInclude(c => c.Modules)
                     .ThenInclude(m => m.Days)
                         .ThenInclude(d => d.Steps)
+                            .ThenInclude(s => s.VerificationChecks)
             .FirstOrDefaultAsync(
                 e => e.UserId == request.UserId && e.CurriculumId == request.CurriculumId,
                 cancellationToken)
@@ -68,7 +69,14 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
                                     CommitSha: completions
                                         .FirstOrDefault(c => c.StepId == s.Id)?.CommitSha,
                                     s.SuggestedCommitMessage,
-                                    s.CommitMessageExplanation))
+                                    s.CommitMessageExplanation,
+                                    s.VerificationChecks
+                                        .OrderBy(vc => vc.Order)
+                                        .Select(vc => new TimelineVerificationCheckDto(
+                                            vc.Type.ToString(),
+                                            vc.ConfigJson,
+                                            vc.Order))
+                                        .ToList()))
                                 .ToList());
                     })
                     .ToList()))

@@ -139,29 +139,24 @@ export class FoundryPanel {
     if (!this.enrollmentId) return;
 
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    if (!workspaceRoot) {
-      vscode.window.showErrorMessage("Open your project folder in VS Code first.");
-      return;
-    }
 
     const user = await this.auth.getUser();
     if (!user) return;
 
-    // Check if already complete — return success immediately
-    if (this.timeline) {
-      const step = this.timeline.modules
-        .flatMap(m => m.days)
-        .flatMap(d => d.steps)
-        .find(s => s.id === stepId);
+    // Look up the step and its verification checks from the loaded timeline.
+    const step = this.timeline?.modules
+      .flatMap(m => m.days)
+      .flatMap(d => d.steps)
+      .find(s => s.id === stepId);
 
-      if (step?.isComplete) {
-        this.post({ type: "stepAlreadyComplete" });
-        return;
-      }
+    if (step?.isComplete) {
+      this.post({ type: "stepAlreadyComplete" });
+      return;
     }
 
     try {
-      const { passed, failureMessage, payload } = await runVerification([], workspaceRoot);
+      const checks = step?.verificationChecks ?? [];
+      const { passed, failureMessage, payload } = await runVerification(checks, workspaceRoot);
 
       if (!passed) {
         this.post({ type: "checkFailed", message: failureMessage });

@@ -438,11 +438,6 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
                 : "Next step →"}
             </Btn>
           )}
-
-          {/* Skip for read-only steps */}
-          {!step.requiresVerification && !isLastStep && (
-            <Btn variant="secondary" onClick={goNext}>Next step →</Btn>
-          )}
         </div>
       </div>
     </div>
@@ -460,6 +455,9 @@ function QuizScreen({ lesson, enrollmentId, onResult, onBack }: {
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const onResultRef = useRef(onResult);
+  onResultRef.current = onResult;
+
   useEffect(() => {
     vscode.postMessage({ command: "getQuiz", enrollmentId, lessonId: lesson.id });
 
@@ -468,6 +466,9 @@ function QuizScreen({ lesson, enrollmentId, onResult, onBack }: {
       if (msg.type === "quizLoaded") {
         setQuiz(msg.quiz);
         setLoading(false);
+      } else if (msg.type === "quizResult") {
+        onResultRef.current(msg.result);
+        setSubmitting(false);
       }
     };
     window.addEventListener("message", handler);
@@ -493,16 +494,6 @@ function QuizScreen({ lesson, enrollmentId, onResult, onBack }: {
     setSubmitting(true);
     const ans = quiz.questions.map((_, i) => answers[i] ?? 0);
     vscode.postMessage({ command: "submitQuiz", enrollmentId, lessonId: lesson.id, answers: ans });
-
-    const handler = (e: MessageEvent) => {
-      const msg = e.data;
-      if (msg.type === "quizResult") {
-        window.removeEventListener("message", handler);
-        onResult(msg.result);
-        setSubmitting(false);
-      }
-    };
-    window.addEventListener("message", handler);
   }
 
   return (
@@ -676,6 +667,24 @@ export function App() {
           break;
         case "streakUpdate":
           setScreen(prev => "streak" in prev ? { ...prev, streak: msg.streak } : prev);
+          break;
+        case "taskComplete":
+          setScreen(prev => {
+            if (!("timeline" in prev)) return prev;
+            const modules = prev.timeline.modules.map(m => ({
+              ...m,
+              days: m.days.map(d => {
+                if (!d.steps.some(s => s.id === msg.taskId)) return d;
+                const steps = d.steps.map(s =>
+                  s.id === msg.taskId ? { ...s, isComplete: true } : s
+                );
+                const verifiable = steps.filter(s => s.requiresVerification);
+                const isComplete = verifiable.length > 0 && verifiable.every(s => s.isComplete);
+                return { ...d, steps, isComplete };
+              }),
+            }));
+            return { ...prev, timeline: { ...prev.timeline, modules } };
+          });
           break;
         case "libraryLoaded":
           setLibrary(msg.library);

@@ -41,4 +41,10 @@ public record TimelineStepDto(
     bool IsComplete,
     string? CommitSha,
     string SuggestedCommitMessage,
-    string CommitMessageExplanation);
+    string CommitMessageExplanation,
+    IReadOnlyList<TimelineVerificationCheckDto> VerificationChecks);
+
+public record TimelineVerificationCheckDto(
+    string Type,
+    string ConfigJson,
+    int Order);
