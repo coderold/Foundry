@@ -106,7 +106,11 @@ export async function runVerification(
         } else if (workspaceRoot && path.basename(workspaceRoot) === subDir) {
           cwd = workspaceRoot;
         } else {
-          cwd = candidate;
+          return {
+            passed: false,
+            failureMessage: `Directory \`${subDir}\` was not found. Create it or open your project folder in VS Code first.`,
+            payload: { commitSha, commitMessage, fileContents },
+          };
         }
       }
     }
@@ -116,9 +120,9 @@ export async function runVerification(
       commandOutput = result.stdout + result.stderr;
       commandExitCode = 0;
     } catch (err: unknown) {
-      const execErr = err as { stdout?: string; stderr?: string; code?: number };
-      commandOutput = (execErr.stdout ?? "") + (execErr.stderr ?? "");
-      commandExitCode = execErr.code ?? 1;
+      const execErr = err as { stdout?: string; stderr?: string; code?: number | string; message?: string };
+      commandOutput = (execErr.stdout ?? "") + (execErr.stderr ?? "") || (execErr.message ?? "");
+      commandExitCode = typeof execErr.code === "number" ? execErr.code : 1;
     }
   }
 
