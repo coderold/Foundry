@@ -271,6 +271,14 @@ export class FoundryPanel {
   .step-body th { background: var(--vscode-editor-background); font-weight: 600; }
   .step-body hr { border: none; border-top: 1px solid var(--vscode-panel-border); margin: 12px 0; }
   .step-body strong { font-weight: 700; }
+  @keyframes foundry-spin { to { transform: rotate(360deg); } }
+  .foundry-spinner {
+    display: inline-block;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    animation: foundry-spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
   #root { min-height: 100vh; }
 </style>
 </head>

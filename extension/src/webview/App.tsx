@@ -54,6 +54,19 @@ function completedLessons(mod: ModuleDto) {
   return mod.days.filter(d => d.isComplete && d.quizComplete).length;
 }
 
+function findNextLesson(
+  timeline: TimelineResult,
+  moduleIdx: number,
+  lessonIdx: number
+): [number, number] | null {
+  const mod = timeline.modules[moduleIdx];
+  if (lessonIdx + 1 < mod.days.length) return [moduleIdx, lessonIdx + 1];
+  if (moduleIdx + 1 < timeline.modules.length && timeline.modules[moduleIdx + 1].days.length > 0) {
+    return [moduleIdx + 1, 0];
+  }
+  return null;
+}
+
 // ── Design tokens (VS Code CSS vars) ─────────────────────────────────────────
 
 const c = {
@@ -74,6 +87,21 @@ const c = {
 
 // ── Primitive components ──────────────────────────────────────────────────────
 
+function Spinner({ size = 14, color = "currentColor" }: { size?: number; color?: string }) {
+  return (
+    <span
+      className="foundry-spinner"
+      aria-hidden="true"
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        borderColor: `color-mix(in srgb, ${color} 25%, transparent)`,
+        borderTopColor: color,
+      }}
+    />
+  );
+}
+
 function Btn({
   children, onClick, variant = "primary", disabled = false, style = {}
 }: {
@@ -84,6 +112,10 @@ function Btn({
   style?: React.CSSProperties;
 }) {
   const base: React.CSSProperties = {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "6px",
     fontFamily: "inherit",
     fontSize: "12px",
     border: "none",
@@ -147,8 +179,13 @@ function ModuleStrip({ timeline, activeModuleIdx, onModuleClick }: {
 
 // ── Screens ───────────────────────────────────────────────────────────────────
 
-function LoadingScreen() {
-  return <div style={{ padding: "24px", opacity: 0.5, fontSize: "12px" }}>Loading...</div>;
+function LoadingScreen({ label = "Loading..." }: { label?: string }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "24px", color: c.muted, fontSize: "12px" }}>
+      <Spinner size={15} />
+      <span>{label}</span>
+    </div>
+  );
 }
 
 function SignedOutScreen() {
@@ -244,7 +281,7 @@ function ModuleListScreen({ username, streak, timeline, onSelectLesson, onLibrar
                       <span style={{ fontSize: "12px", opacity: lesson.isComplete && lesson.quizComplete ? 0.5 : 1 }}>
                         {lesson.title}
                       </span>
-                      {lesson.isComplete && !lesson.quizComplete && (
+                      {lesson.isComplete && !lesson.quizComplete && lesson.hasQuiz !== false && (
                         <span style={{ fontSize: "10px", color: c.link, marginLeft: "auto" }}>quiz →</span>
                       )}
                     </button>
@@ -259,7 +296,7 @@ function ModuleListScreen({ username, streak, timeline, onSelectLesson, onLibrar
   );
 }
 
-function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx, onModules, onModuleClick, onLibrary, onQuiz }: {
+function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx, onModules, onModuleClick, onLibrary, onQuiz, onNextLesson }: {
   username: string;
   streak: StreakDto;
   timeline: TimelineResult;
@@ -270,6 +307,7 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
   onModuleClick: (mi: number) => void;
   onLibrary: () => void;
   onQuiz: () => void;
+  onNextLesson: () => void;
 }) {
   const mod = timeline.modules[moduleIdx];
   const lesson = mod.days[lessonIdx];
@@ -311,6 +349,8 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
   const totalSteps = lesson.steps.length;
   const allStepsComplete = lesson.isComplete;
   const isLastStep = stepIdx === lesson.steps.length - 1;
+  const hasQuiz = lesson.hasQuiz !== false;
+  const hasNextLesson = findNextLesson(timeline, moduleIdx, lessonIdx) !== null;
 
   function handleCheck() {
     if (step.isComplete) {
@@ -330,7 +370,11 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
 
   function goNext() {
     if (isLastStep && allStepsComplete) {
-      onQuiz();
+      if (hasQuiz) {
+        onQuiz();
+      } else {
+        onNextLesson();
+      }
     } else if (!isLastStep) {
       vscode.postMessage({ command: "navigateStep", moduleIdx, lessonIdx, stepIdx: stepIdx + 1 });
     }
@@ -420,7 +464,14 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
         <div style={{ display: "flex", gap: "8px", marginTop: "12px", flexWrap: "wrap" }}>
           {step.requiresVerification && !step.isComplete ? (
             <Btn onClick={handleCheck} disabled={checking}>
-              {checking ? "Checking..." : "Check my work"}
+              {checking ? (
+                <>
+                  <Spinner size={12} />
+                  <span>Checking...</span>
+                </>
+              ) : (
+                "Check my work"
+              )}
             </Btn>
           ) : null}
 
@@ -432,7 +483,11 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
               disabled={isLastStep && (!allStepsComplete)}
             >
               {isLastStep && allStepsComplete
-                ? "Take the quiz →"
+                ? hasQuiz
+                  ? "Take the quiz →"
+                  : hasNextLesson
+                  ? "Next lesson →"
+                  : "Back to modules"
                 : isLastStep
                 ? "Complete all steps first"
                 : "Next step →"}
@@ -444,10 +499,12 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
   );
 }
 
-function QuizScreen({ lesson, enrollmentId, onResult, onBack }: {
+function QuizScreen({ lesson, enrollmentId, hasNextLesson, onResult, onNoQuizContinue, onBack }: {
   lesson: LessonDto;
   enrollmentId: string;
+  hasNextLesson: boolean;
   onResult: (result: SubmitQuizResult) => void;
+  onNoQuizContinue: () => void;
   onBack: () => void;
 }) {
   const [quiz, setQuiz] = useState<GetQuizResult | null>(null);
@@ -475,7 +532,7 @@ function QuizScreen({ lesson, enrollmentId, onResult, onBack }: {
     return () => window.removeEventListener("message", handler);
   }, [lesson.id, enrollmentId]);
 
-  if (loading) return <div style={{ padding: "24px", opacity: 0.5, fontSize: "12px" }}>Loading quiz...</div>;
+  if (loading) return <LoadingScreen label="Loading quiz..." />;
   if (!quiz) return null;
 
   if (quiz.alreadyPassed) {
@@ -483,6 +540,25 @@ function QuizScreen({ lesson, enrollmentId, onResult, onBack }: {
       <div style={{ padding: "16px" }}>
         <div style={{ color: c.passed, fontWeight: 700, marginBottom: "8px" }}>✓ Already passed this quiz</div>
         <Btn onClick={onBack}>Back</Btn>
+      </div>
+    );
+  }
+
+  if (quiz.questions.length === 0) {
+    return (
+      <div style={{ padding: "16px 14px 24px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
+          <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0 }}>← Back</button>
+        </div>
+        <div style={{ padding: "16px", background: c.surface, border: `1px solid ${c.border}`, borderRadius: "6px", marginBottom: "12px" }}>
+          <div style={{ color: c.passed, fontWeight: 700, fontSize: "13px", marginBottom: "6px" }}>✓ Lesson complete!</div>
+          <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.5 }}>
+            No quiz for this lesson — you can move right on.
+          </div>
+        </div>
+        <Btn onClick={onNoQuizContinue}>
+          {hasNextLesson ? "Next lesson →" : "Back to modules"}
+        </Btn>
       </div>
     );
   }
@@ -500,7 +576,9 @@ function QuizScreen({ lesson, enrollmentId, onResult, onBack }: {
     <div style={{ padding: "12px 14px 24px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
         <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0 }}>← Back</button>
-        <div style={{ fontWeight: 700, fontSize: "13px" }}>Quick check — {quiz.questions.length} questions</div>
+        <div style={{ fontWeight: 700, fontSize: "13px" }}>
+          Quick check — {quiz.questions.length} {quiz.questions.length === 1 ? "question" : "questions"}
+        </div>
       </div>
 
       {quiz.questions.map((q, qi) => (
@@ -527,7 +605,14 @@ function QuizScreen({ lesson, enrollmentId, onResult, onBack }: {
       ))}
 
       <Btn onClick={handleSubmit} disabled={!allAnswered || submitting}>
-        {submitting ? "Submitting..." : "Submit answers"}
+        {submitting ? (
+          <>
+            <Spinner size={12} />
+            <span>Submitting...</span>
+          </>
+        ) : (
+          "Submit answers"
+        )}
       </Btn>
     </div>
   );
@@ -697,7 +782,8 @@ export function App() {
   }, []);
 
   // Show library overlay
-  if (showLibrary && library && screen.name !== "loading" && screen.name !== "signed_out") {
+  if (showLibrary && screen.name !== "loading" && screen.name !== "signed_out") {
+    if (!library) return <LoadingScreen label="Loading library..." />;
     return <LibraryScreen library={library} onBack={() => setShowLibrary(false)} />;
   }
 
@@ -708,12 +794,43 @@ export function App() {
   const { username, streak, timeline } = screen as Extract<Screen, { timeline: TimelineResult }>;
 
   function openLibrary() {
+    setLibrary(null);
     vscode.postMessage({ command: "loadLibrary" });
     setShowLibrary(true);
   }
 
   function goModules() {
     setScreen({ name: "modules", username, streak, timeline });
+  }
+
+  function advanceFromLesson(moduleIdx: number, lessonIdx: number) {
+    const completedLessonId = timeline.modules[moduleIdx].days[lessonIdx].id;
+    const updatedTimeline: TimelineResult = {
+      ...timeline,
+      modules: timeline.modules.map(m => ({
+        ...m,
+        days: m.days.map(d =>
+          d.id === completedLessonId ? { ...d, quizComplete: true, hasQuiz: false } : d
+        ),
+      })),
+    };
+    const next = findNextLesson(updatedTimeline, moduleIdx, lessonIdx);
+    if (next) {
+      const [nextMi, nextLi] = next;
+      const nextLesson = updatedTimeline.modules[nextMi].days[nextLi];
+      const nextSi = Math.max(0, (nextLesson.currentStepOrder ?? 1) - 1);
+      setScreen({
+        name: "step",
+        username,
+        streak,
+        timeline: updatedTimeline,
+        moduleIdx: nextMi,
+        lessonIdx: nextLi,
+        stepIdx: Math.min(nextSi, nextLesson.steps.length - 1),
+      });
+    } else {
+      setScreen({ name: "modules", username, streak, timeline: updatedTimeline });
+    }
   }
 
   if (screen.name === "modules") {
@@ -748,6 +865,7 @@ export function App() {
         }}
         onLibrary={openLibrary}
         onQuiz={() => setScreen({ ...screen, name: "quiz" })}
+        onNextLesson={() => advanceFromLesson(moduleIdx, lessonIdx)}
       />
     );
   }
@@ -755,11 +873,14 @@ export function App() {
   if (screen.name === "quiz") {
     const { moduleIdx, lessonIdx } = screen;
     const lesson = timeline.modules[moduleIdx].days[lessonIdx];
+    const hasNextLesson = findNextLesson(timeline, moduleIdx, lessonIdx) !== null;
     return (
       <QuizScreen
         lesson={lesson}
         enrollmentId={timeline.enrollmentId}
+        hasNextLesson={hasNextLesson}
         onResult={result => setScreen({ ...screen, name: "quiz_result", result })}
+        onNoQuizContinue={() => advanceFromLesson(moduleIdx, lessonIdx)}
         onBack={() => setScreen({ ...screen, name: "step", stepIdx: lesson.steps.length - 1 })}
       />
     );

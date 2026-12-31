@@ -29,7 +29,8 @@ public record TimelineDayDto(
     bool IsComplete,
     bool QuizComplete,
     int CurrentStepOrder,
-    IReadOnlyList<TimelineStepDto> Steps);
+    IReadOnlyList<TimelineStepDto> Steps,
+    bool HasQuiz = true);
 
 public record TimelineStepDto(
     Guid Id,

@@ -31,6 +31,7 @@ export interface LessonDto {
   isStarted: boolean;
   isComplete: boolean;
   quizComplete: boolean;
+  hasQuiz?: boolean;
   currentStepOrder: number;
   steps: StepDto[];
 }

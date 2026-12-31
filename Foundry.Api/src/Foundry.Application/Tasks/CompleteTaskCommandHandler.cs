@@ -114,7 +114,15 @@ public sealed class CompleteTaskCommandHandler(
             allCompleted.Add(request.StepId);
 
             if (day.IsComplete(allCompleted))
+            {
                 progress.MarkComplete();
+
+                var hasQuiz = await db.QuizQuestions
+                    .AnyAsync(q => q.DayId == step.DayId, cancellationToken);
+
+                if (!hasQuiz)
+                    progress.CompleteQuiz();
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);

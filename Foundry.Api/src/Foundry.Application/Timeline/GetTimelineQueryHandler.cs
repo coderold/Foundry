@@ -34,6 +34,12 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
         var streak = await db.StreakRecords
             .FirstOrDefaultAsync(s => s.UserId == request.UserId, cancellationToken);
 
+        var lessonIdsWithQuiz = (await db.QuizQuestions
+            .Select(q => q.DayId)
+            .Distinct()
+            .ToListAsync(cancellationToken))
+            .ToHashSet();
+
         var modules = enrollment.Curriculum.Modules
             .OrderBy(m => m.Order)
             .Select(m => new TimelineModuleDto(
@@ -46,6 +52,8 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
                     .Select(d =>
                     {
                         progressByDayId.TryGetValue(d.Id, out var progress);
+                        var isComplete = d.IsComplete(completedStepIds);
+                        var hasQuiz = lessonIdsWithQuiz.Contains(d.Id);
                         return new TimelineDayDto(
                             d.Id,
                             d.Title,
@@ -53,8 +61,8 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
                             d.Concept,
                             d.Order,
                             IsStarted: progress is not null,
-                            IsComplete: d.IsComplete(completedStepIds),
-                            QuizComplete: progress?.QuizComplete ?? false,
+                            IsComplete: isComplete,
+                            QuizComplete: (progress?.QuizComplete ?? false) || (!hasQuiz && isComplete),
                             CurrentStepOrder: progress?.CurrentStepOrder ?? 1,
                             Steps: d.Steps
                                 .OrderBy(s => s.Order)
@@ -77,7 +85,8 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
                                             vc.ConfigJson,
                                             vc.Order))
                                         .ToList()))
-                                .ToList());
+                                .ToList(),
+                            HasQuiz: hasQuiz);
                     })
                     .ToList()))
             .ToList();
