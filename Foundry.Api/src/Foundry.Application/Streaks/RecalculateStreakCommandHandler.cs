@@ -21,22 +21,15 @@ public sealed class RecalculateStreakCommandHandler(IAppDbContext db)
         if (streak is null)
             return;
 
-        // Convert today's UTC date to the user's local calendar date.
-        var tz = TimeZoneInfo.FindSystemTimeZoneById(user.TimeZoneId);
-        var todayLocal = ConvertUtcDateToLocal(request.TodayUtc, tz);
+        // Convert current UTC instant to the user's local calendar date.
+        var tz = TimeZoneInfo.TryFindSystemTimeZoneById(user.TimeZoneId, out var foundTz)
+            ? foundTz
+            : TimeZoneInfo.Utc;
+        var utcNow = DateTime.SpecifyKind(request.UtcNow, DateTimeKind.Utc);
+        var todayLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz));
 
         streak.ApplyMissedDay(todayLocal);
 
         await db.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <summary>
-    /// Converts a UTC DateOnly to the equivalent local DateOnly in the given timezone.
-    /// Uses noon UTC to avoid DST edge cases shifting the date.
-    /// </summary>
-    private static DateOnly ConvertUtcDateToLocal(DateOnly utcDate, TimeZoneInfo tz)
-    {
-        var utcDateTime = utcDate.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcDateTime, tz));
     }
 }

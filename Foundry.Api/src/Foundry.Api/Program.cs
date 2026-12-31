@@ -161,7 +161,7 @@ using (var scope = app.Services.CreateScope())
     var recurringJobManager = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
     recurringJobManager.AddOrUpdate<NightlyStreakJob>(
         recurringJobId: "nightly-streak-recalculation",
-        methodCall: job => job.RunAsync(),
+        methodCall: job => job.RunAsync(CancellationToken.None),
         cronExpression: "0 1 * * *",
         options: new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
 }

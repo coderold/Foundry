@@ -1,5 +1,6 @@
 using Foundry.Application.Streaks;
 using Foundry.Infrastructure.Persistence;
+using Hangfire;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -11,17 +12,18 @@ public sealed class NightlyStreakJob(
     ISender sender,
     ILogger<NightlyStreakJob> logger)
 {
-    public async Task RunAsync()
+    [DisableConcurrentExecution(timeoutInSeconds: 600)]
+    public async Task RunAsync(CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var userIds = await db.Users.Select(u => u.Id).ToListAsync();
+        var utcNow = DateTime.UtcNow;
+        var userIds = await db.Users.Select(u => u.Id).ToListAsync(cancellationToken);
         var failed = 0;
 
         foreach (var userId in userIds)
         {
             try
             {
-                await sender.Send(new RecalculateStreakCommand(userId, today));
+                await sender.Send(new RecalculateStreakCommand(userId, utcNow), cancellationToken);
             }
             catch (Exception ex)
             {

@@ -23,6 +23,12 @@ public sealed class StreakRecord
     /// </summary>
     public DateOnly? LastActivityDateLocal { get; private set; }
 
+    /// <summary>
+    /// The learner's local calendar date when <see cref="ApplyMissedDay"/> last applied a penalty.
+    /// Ensures nightly job retries are idempotent and prevents double-charging a life on the same day.
+    /// </summary>
+    public DateOnly? LastPenaltyDateLocal { get; private set; }
+
     // Navigation property for EF Core.
     public User User { get; private set; } = null!;
 
@@ -37,7 +43,8 @@ public sealed class StreakRecord
             CurrentStreak = 0,
             LongestStreak = 0,
             LivesRemaining = MaxLives,
-            LastActivityDateLocal = null
+            LastActivityDateLocal = null,
+            LastPenaltyDateLocal = null
         };
     }
 
@@ -51,9 +58,13 @@ public sealed class StreakRecord
         if (LastActivityDateLocal == activityDateLocal)
             return;
 
-        if (LastActivityDateLocal is null)
+        // Ignore backwards dates caused by clock skew or westward timezone changes.
+        if (LastActivityDateLocal is not null && activityDateLocal < LastActivityDateLocal.Value)
+            return;
+
+        if (LastActivityDateLocal is null || CurrentStreak == 0)
         {
-            // First ever activity.
+            // First ever activity, or starting fresh after a streak reset.
             CurrentStreak = 1;
         }
         else
@@ -65,7 +76,11 @@ public sealed class StreakRecord
                 // Consecutive day — extend the streak.
                 CurrentStreak++;
             }
-            else if (daysSinceLast > 1 && LivesRemaining > 0)
+            else if (LastPenaltyDateLocal == activityDateLocal)
+            {
+                // Nightly job already deducted a life for this gap today; don't double-penalize.
+            }
+            else if (LivesRemaining > 0)
             {
                 // Missed one or more days but still have lives — spend one life.
                 LivesRemaining--;
@@ -73,7 +88,7 @@ public sealed class StreakRecord
             }
             else
             {
-                // No lives left or gap too large — reset.
+                // No lives left — reset.
                 CurrentStreak = 1;
                 LivesRemaining = MaxLives;
             }
@@ -91,8 +106,8 @@ public sealed class StreakRecord
     /// </summary>
     public void ApplyMissedDay(DateOnly todayLocal)
     {
-        // No activity ever, or already processed today — nothing to do.
-        if (LastActivityDateLocal is null || CurrentStreak == 0)
+        // No activity ever, streak already reset, or already penalized today — nothing to do.
+        if (LastActivityDateLocal is null || CurrentStreak == 0 || LastPenaltyDateLocal == todayLocal)
             return;
 
         int daysSinceLast = todayLocal.DayNumber - LastActivityDateLocal.Value.DayNumber;
@@ -100,6 +115,8 @@ public sealed class StreakRecord
         // Only act when yesterday was missed (gap of exactly 1 means they were active yesterday).
         if (daysSinceLast <= 1)
             return;
+
+        LastPenaltyDateLocal = todayLocal;
 
         if (LivesRemaining > 0)
         {

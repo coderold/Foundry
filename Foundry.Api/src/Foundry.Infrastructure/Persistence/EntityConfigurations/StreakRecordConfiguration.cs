@@ -21,5 +21,8 @@ public sealed class StreakRecordConfiguration : IEntityTypeConfiguration<StreakR
         // DateOnly maps to Postgres 'date' column natively via Npgsql.
         builder.Property(s => s.LastActivityDateLocal)
             .HasColumnType("date");
+
+        builder.Property(s => s.LastPenaltyDateLocal)
+            .HasColumnType("date");
     }
 }

@@ -403,6 +403,9 @@ namespace Foundry.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("LastActivityDateLocal")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("LastPenaltyDateLocal")
+                        .HasColumnType("date");
+
                     b.Property<int>("LivesRemaining")
                         .HasColumnType("integer");
 

@@ -143,4 +143,58 @@ public class StreakRecordTests
         Assert.Equal(0, streak.CurrentStreak);
         Assert.Equal(StreakRecord.MaxLives, streak.LivesRemaining);
     }
+
+    [Fact]
+    public void ApplyMissedDay_CalledTwiceSameDay_IsIdempotent()
+    {
+        var streak = StreakRecord.Create(Guid.NewGuid());
+        streak.RecordActivity(new DateOnly(2025, 1, 1));
+
+        streak.ApplyMissedDay(new DateOnly(2025, 1, 3));
+        streak.ApplyMissedDay(new DateOnly(2025, 1, 3));
+
+        Assert.Equal(2, streak.LivesRemaining);
+        Assert.Equal(1, streak.CurrentStreak);
+    }
+
+    [Fact]
+    public void RecordActivity_AfterApplyMissedDaySameDay_DoesNotDoublePenalize()
+    {
+        var streak = StreakRecord.Create(Guid.NewGuid());
+        streak.RecordActivity(new DateOnly(2025, 1, 1)); // lives = 3
+
+        streak.ApplyMissedDay(new DateOnly(2025, 1, 3)); // lives = 2
+        streak.RecordActivity(new DateOnly(2025, 1, 3)); // should NOT drop to 1
+
+        Assert.Equal(2, streak.LivesRemaining);
+        Assert.Equal(1, streak.CurrentStreak);
+    }
+
+    [Fact]
+    public void RecordActivity_AfterReset_StartsNewStreakWithoutLosingLife()
+    {
+        var streak = StreakRecord.Create(Guid.NewGuid());
+        streak.RecordActivity(new DateOnly(2025, 1, 1));
+        streak.ApplyMissedDay(new DateOnly(2025, 1, 3)); // lives = 2
+        streak.ApplyMissedDay(new DateOnly(2025, 1, 5)); // lives = 1
+        streak.ApplyMissedDay(new DateOnly(2025, 1, 7)); // lives = 0
+        streak.ApplyMissedDay(new DateOnly(2025, 1, 9)); // reset: streak = 0, lives = 3
+
+        streak.RecordActivity(new DateOnly(2025, 1, 10));
+
+        Assert.Equal(1, streak.CurrentStreak);
+        Assert.Equal(StreakRecord.MaxLives, streak.LivesRemaining);
+    }
+
+    [Fact]
+    public void RecordActivity_BackwardsDate_IsIgnored()
+    {
+        var streak = StreakRecord.Create(Guid.NewGuid());
+        streak.RecordActivity(new DateOnly(2025, 1, 5));
+        streak.RecordActivity(new DateOnly(2025, 1, 6)); // streak = 2
+        streak.RecordActivity(new DateOnly(2025, 1, 4)); // backwards
+
+        Assert.Equal(2, streak.CurrentStreak);
+        Assert.Equal(new DateOnly(2025, 1, 6), streak.LastActivityDateLocal);
+    }
 }

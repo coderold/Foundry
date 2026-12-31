@@ -7,5 +7,5 @@ namespace Foundry.Application.Streaks;
 /// Applies a missed-day penalty if the user had no activity yesterday.
 /// </summary>
 /// <param name="UserId">The user whose streak to recalculate.</param>
-/// <param name="TodayUtc">Today's UTC date — injected so the job is testable.</param>
-public record RecalculateStreakCommand(Guid UserId, DateOnly TodayUtc) : IRequest;
+/// <param name="UtcNow">Current UTC timestamp — injected so the job is testable.</param>
+public record RecalculateStreakCommand(Guid UserId, DateTime UtcNow) : IRequest;
