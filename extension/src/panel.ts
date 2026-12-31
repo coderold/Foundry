@@ -1,19 +1,22 @@
 import * as vscode from "vscode";
-import * as path from "path";
-import * as fs from "fs";
+import * as crypto from "crypto";
 import { AuthService } from "./auth";
 import {
+  ApiError,
   getTimeline, getStreak, enroll, completeStep,
   getQuiz, submitQuiz, getLibrary,
   TimelineResult,
 } from "./api";
-import { runVerification, watchForCommit } from "./verification";
+import { runVerification } from "./verification";
 
 export class FoundryPanel {
   private readonly view: vscode.WebviewView;
   private disposables: vscode.Disposable[] = [];
+  private timers = new Set<NodeJS.Timeout>();
   private timeline: TimelineResult | undefined;
   private enrollmentId: string | undefined;
+  private activeStepId: string | undefined;
+  private refreshVersion = 0;
 
   constructor(
     view: vscode.WebviewView,
@@ -21,91 +24,160 @@ export class FoundryPanel {
     private readonly context: vscode.ExtensionContext
   ) {
     this.view = view;
-    this.view.webview.options = { enableScripts: true };
+    this.view.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, "dist")],
+    };
     this.view.webview.html = this.getHtml();
 
     this.view.webview.onDidReceiveMessage(
-      (msg) => this.handleMessage(msg),
+      (msg) => {
+        this.handleMessage(msg).catch((err: unknown) => {
+          vscode.window.showErrorMessage(`Foundry error: ${(err as Error).message}`);
+        });
+      },
       undefined,
       this.disposables
     );
 
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    if (workspaceRoot) {
-      const watcher = watchForCommit(workspaceRoot, (sha, message) => {
-        this.post({ type: "newCommit", sha, message });
-      });
-      this.disposables.push(watcher);
-    }
+    this.view.onDidDispose(() => this.dispose(), undefined, this.disposables);
   }
 
   private post(msg: unknown) {
     this.view.webview.postMessage(msg);
   }
 
+  private schedule(fn: () => void, delayMs: number) {
+    const handle = setTimeout(() => {
+      this.timers.delete(handle);
+      fn();
+    }, delayMs);
+    this.timers.add(handle);
+  }
+
+  private clearTimers() {
+    for (const handle of this.timers) clearTimeout(handle);
+    this.timers.clear();
+  }
+
+  async submitCurrentStep() {
+    if (!this.activeStepId) {
+      vscode.window.showInformationMessage("Navigate to a step in the Foundry panel first.");
+      return;
+    }
+    await this.handleSubmitStep(this.activeStepId);
+  }
+
   async refresh() {
+    const version = ++this.refreshVersion;
     const user = await this.auth.getUser();
+    if (version !== this.refreshVersion) return;
     if (!user) {
+      this.timeline = undefined;
+      this.enrollmentId = undefined;
       this.post({ type: "signedOut" });
       return;
     }
 
     try {
       const streak = await getStreak(user.token);
+      if (version !== this.refreshVersion) return;
+
       const curriculumId = this.context.globalState.get<string>("foundry.curriculumId");
 
       if (curriculumId) {
         try {
-          this.timeline = await getTimeline(user.token, curriculumId);
-          this.enrollmentId = this.timeline.enrollmentId;
-          this.post({ type: "timeline", username: user.username, streak, timeline: this.timeline });
+          const timeline = await getTimeline(user.token, curriculumId);
+          if (version !== this.refreshVersion) return;
+          this.timeline = timeline;
+          this.enrollmentId = timeline.enrollmentId;
+          this.post({ type: "timeline", username: user.username, streak, timeline });
           return;
-        } catch {
-          this.context.globalState.update("foundry.curriculumId", undefined);
+        } catch (err: unknown) {
+          if (version !== this.refreshVersion) return;
+          if (err instanceof ApiError && err.status === 401) {
+            await this.auth.signOut();
+            this.post({ type: "signedOut" });
+            return;
+          }
+          if (err instanceof ApiError && err.status === 404) {
+            await this.context.globalState.update("foundry.curriculumId", undefined);
+          } else {
+            this.post({ type: "loadError", message: (err as Error).message });
+            return;
+          }
         }
       }
 
       this.post({ type: "enroll", username: user.username, streak });
-    } catch {
-      this.post({ type: "signedOut" });
+    } catch (err: unknown) {
+      if (version !== this.refreshVersion) return;
+      if (err instanceof ApiError && err.status === 401) {
+        await this.auth.signOut();
+        this.post({ type: "signedOut" });
+      } else {
+        this.post({ type: "loadError", message: (err as Error).message });
+      }
     }
   }
 
-  private async handleMessage(msg: { command: string; [key: string]: unknown }) {
-    switch (msg.command) {
+  private async handleMessage(msg: unknown) {
+    if (!msg || typeof msg !== "object" || !("command" in msg)) return;
+    const m = msg as { command: unknown; [key: string]: unknown };
+    if (typeof m.command !== "string") return;
+
+    switch (m.command) {
       case "ready":
+      case "refresh":
         await this.refresh();
         break;
       case "signIn":
         await this.handleSignIn();
         break;
       case "signOut":
+        this.clearTimers();
+        this.timeline = undefined;
+        this.enrollmentId = undefined;
+        this.activeStepId = undefined;
         await this.auth.signOut();
         await this.refresh();
         break;
       case "enroll":
-        await this.handleEnroll(msg.curriculumId as string);
+        if (typeof m.curriculumId === "string") {
+          await this.handleEnroll(m.curriculumId);
+        }
+        break;
+      case "activeStep":
+        if (typeof m.stepId === "string") {
+          this.activeStepId = m.stepId;
+        }
         break;
       case "submitTask":
-        await this.handleSubmitStep(msg.taskId as string);
+        if (typeof m.taskId === "string") {
+          this.activeStepId = m.taskId;
+          await this.handleSubmitStep(m.taskId);
+        }
         break;
       case "navigateStep":
-        this.post({ type: "navigateStep", moduleIdx: msg.moduleIdx, lessonIdx: msg.lessonIdx, stepIdx: msg.stepIdx });
+        this.post({ type: "navigateStep", moduleIdx: m.moduleIdx, lessonIdx: m.lessonIdx, stepIdx: m.stepIdx });
         break;
       case "getQuiz":
-        await this.handleGetQuiz(msg.enrollmentId as string, msg.lessonId as string);
+        if (typeof m.enrollmentId === "string" && typeof m.lessonId === "string") {
+          await this.handleGetQuiz(m.enrollmentId, m.lessonId);
+        }
         break;
       case "submitQuiz":
-        await this.handleSubmitQuiz(msg.enrollmentId as string, msg.lessonId as string, msg.answers as number[]);
+        if (typeof m.enrollmentId === "string" && typeof m.lessonId === "string" && Array.isArray(m.answers)) {
+          await this.handleSubmitQuiz(m.enrollmentId, m.lessonId, m.answers as number[]);
+        }
         break;
       case "loadLibrary":
         await this.handleLoadLibrary();
         break;
       case "copyToClipboard":
-        await vscode.env.clipboard.writeText(msg.text as string);
-        break;
-      case "refresh":
-        await this.refresh();
+        if (typeof m.text === "string") {
+          await vscode.env.clipboard.writeText(m.text);
+        }
         break;
     }
   }
@@ -124,49 +196,68 @@ export class FoundryPanel {
 
   private async handleEnroll(curriculumId: string) {
     const user = await this.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      this.post({ type: "signedOut" });
+      return;
+    }
     try {
       const result = await enroll(user.token, curriculumId);
       this.enrollmentId = result.enrollmentId;
       await this.context.globalState.update("foundry.curriculumId", curriculumId);
       await this.refresh();
     } catch (err: unknown) {
-      vscode.window.showErrorMessage(`Enrollment failed: ${(err as Error).message}`);
+      if (err instanceof ApiError && err.status === 409) {
+        await this.context.globalState.update("foundry.curriculumId", curriculumId);
+        await this.refresh();
+        return;
+      }
+      const message = (err as Error).message;
+      this.post({ type: "enrollError", message });
+      vscode.window.showErrorMessage(`Enrollment failed: ${message}`);
     }
   }
 
   private async handleSubmitStep(stepId: string) {
-    if (!this.enrollmentId) return;
+    if (!this.enrollmentId) {
+      this.post({ type: "checkFailed", taskId: stepId, message: "No active enrollment found. Try refreshing." });
+      return;
+    }
 
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-
     const user = await this.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      this.post({ type: "checkFailed", taskId: stepId, message: "Session expired. Please sign in again." });
+      this.post({ type: "signedOut" });
+      return;
+    }
 
-    // Look up the step and its verification checks from the loaded timeline.
     const step = this.timeline?.modules
       .flatMap(m => m.days)
       .flatMap(d => d.steps)
       .find(s => s.id === stepId);
 
-    if (step?.isComplete) {
-      this.post({ type: "stepAlreadyComplete" });
+    if (!step) {
+      this.post({ type: "checkFailed", taskId: stepId, message: "Step not found in current timeline. Try refreshing." });
+      return;
+    }
+
+    if (step.isComplete) {
+      this.post({ type: "stepAlreadyComplete", taskId: stepId });
       return;
     }
 
     try {
-      const checks = step?.verificationChecks ?? [];
-      const { passed, failureMessage, payload } = await runVerification(checks, workspaceRoot);
+      const { passed, failureMessage, payload } = await runVerification(step.verificationChecks, workspaceRoot);
 
       if (!passed) {
-        this.post({ type: "checkFailed", message: failureMessage });
+        this.post({ type: "checkFailed", taskId: stepId, message: failureMessage });
         return;
       }
 
       const result = await completeStep(user.token, this.enrollmentId, stepId, payload);
 
       if (!result.passed) {
-        this.post({ type: "checkFailed", message: result.failureMessage });
+        this.post({ type: "checkFailed", taskId: stepId, message: result.failureMessage });
         return;
       }
 
@@ -177,79 +268,94 @@ export class FoundryPanel {
         commitMessageExplanation: result.commitMessageExplanation,
       });
 
-      // Refresh timeline in background
-      setTimeout(async () => {
+      this.schedule(async () => {
         try {
-          const streak = await getStreak(user.token);
+          const currentUser = await this.auth.getUser();
+          const curriculumId = this.context.globalState.get<string>("foundry.curriculumId");
+          if (!currentUser || !curriculumId) return;
+
+          const streak = await getStreak(currentUser.token);
           this.post({ type: "streakUpdate", streak });
 
-          const curriculumId = this.context.globalState.get<string>("foundry.curriculumId")!;
-          this.timeline = await getTimeline(user.token, curriculumId);
+          this.timeline = await getTimeline(currentUser.token, curriculumId);
           this.enrollmentId = this.timeline.enrollmentId;
         } catch { /* silent */ }
       }, 1000);
 
     } catch (err: unknown) {
-      this.post({ type: "checkFailed", message: (err as Error).message });
+      this.post({ type: "checkFailed", taskId: stepId, message: (err as Error).message });
     }
   }
 
   private async handleGetQuiz(enrollmentId: string, lessonId: string) {
     const user = await this.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      this.post({ type: "quizLoadError", lessonId, message: "Session expired. Please sign in again." });
+      return;
+    }
     try {
       const quiz = await getQuiz(user.token, enrollmentId, lessonId);
-      this.post({ type: "quizLoaded", quiz });
+      this.post({ type: "quizLoaded", lessonId, quiz });
     } catch (err: unknown) {
-      vscode.window.showErrorMessage(`Failed to load quiz: ${(err as Error).message}`);
+      const message = (err as Error).message;
+      this.post({ type: "quizLoadError", lessonId, message });
+      vscode.window.showErrorMessage(`Failed to load quiz: ${message}`);
     }
   }
 
   private async handleSubmitQuiz(enrollmentId: string, lessonId: string, answers: number[]) {
     const user = await this.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      this.post({ type: "quizError", lessonId, message: "Session expired. Please sign in again." });
+      return;
+    }
     try {
       const result = await submitQuiz(user.token, enrollmentId, lessonId, answers);
-      this.post({ type: "quizResult", result });
+      this.post({ type: "quizResult", lessonId, result });
 
-      // Refresh timeline so progress is updated
-      setTimeout(async () => {
+      this.schedule(async () => {
         try {
-          const curriculumId = this.context.globalState.get<string>("foundry.curriculumId")!;
-          this.timeline = await getTimeline(user.token, curriculumId);
+          const currentUser = await this.auth.getUser();
+          const curriculumId = this.context.globalState.get<string>("foundry.curriculumId");
+          if (!currentUser || !curriculumId) return;
+          this.timeline = await getTimeline(currentUser.token, curriculumId);
         } catch { /* silent */ }
       }, 500);
     } catch (err: unknown) {
-      vscode.window.showErrorMessage(`Failed to submit quiz: ${(err as Error).message}`);
+      const message = (err as Error).message;
+      this.post({ type: "quizError", lessonId, message });
+      vscode.window.showErrorMessage(`Failed to submit quiz: ${message}`);
     }
   }
 
   private async handleLoadLibrary() {
     const user = await this.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      this.post({ type: "libraryError", message: "Session expired. Please sign in again." });
+      return;
+    }
     try {
       const library = await getLibrary(user.token);
       this.post({ type: "libraryLoaded", library });
     } catch (err: unknown) {
-      vscode.window.showErrorMessage(`Failed to load library: ${(err as Error).message}`);
+      const message = (err as Error).message;
+      this.post({ type: "libraryError", message });
+      vscode.window.showErrorMessage(`Failed to load library: ${message}`);
     }
   }
 
   private getHtml(): string {
-    const distPath = path.join(this.context.extensionPath, "dist", "webview.js");
-    let script = "";
-    try {
-      script = fs.readFileSync(distPath, "utf-8");
-    } catch {
-      script = "console.error('.NET Foundry: webview.js not found — rebuild the extension')";
-    }
+    const nonce = crypto.randomBytes(16).toString("base64");
+    const scriptUri = this.view.webview.asWebviewUri(
+      vscode.Uri.joinPath(this.context.extensionUri, "dist", "webview.js")
+    );
 
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline';">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-sideBar-background); overflow-x: hidden; }
@@ -283,13 +389,15 @@ export class FoundryPanel {
 </style>
 </head>
 <body>
-<div id="root"></div>
-<script>${script}</script>
+  <div id="root"></div>
+<script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
   }
 
   dispose() {
+    this.clearTimers();
     this.disposables.forEach((d) => d.dispose());
+    this.disposables = [];
   }
 }

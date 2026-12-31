@@ -10,8 +10,12 @@ export function activate(context: vscode.ExtensionContext) {
   // Register the webview view provider.
   const provider: vscode.WebviewViewProvider = {
     resolveWebviewView(view) {
-      panel = new FoundryPanel(view, auth, context);
-      context.subscriptions.push(new vscode.Disposable(() => panel?.dispose()));
+      panel?.dispose();
+      const created = new FoundryPanel(view, auth, context);
+      panel = created;
+      view.onDidDispose(() => {
+        if (panel === created) panel = undefined;
+      });
     },
   };
 
@@ -38,8 +42,12 @@ export function activate(context: vscode.ExtensionContext) {
       await panel?.refresh();
     }),
 
-    vscode.commands.registerCommand("foundry.openPanel", () => {
-      vscode.commands.executeCommand("foundry.panel.focus");
+    vscode.commands.registerCommand("foundry.openPanel", async () => {
+      try {
+        await vscode.commands.executeCommand("foundry.panel.focus");
+      } catch {
+        // Ignore if view container is not yet ready.
+      }
     }),
 
     vscode.commands.registerCommand("foundry.submitTask", async () => {
@@ -47,8 +55,7 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.window.showErrorMessage("Open the Foundry panel first.");
         return;
       }
-      // The panel handles submission — just refresh to pick up current task.
-      await panel.refresh();
+      await panel.submitCurrentStep();
     })
   );
 }

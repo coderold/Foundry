@@ -62,21 +62,21 @@ export async function runVerification(
   const commitSha = latest?.sha ?? "0000000";
   const commitMessage = latest?.message ?? "setup";
 
-  // Collect file contents for file-based checks.
+  // Collect file contents for file-based checks with path containment & size limits.
+  const MAX_FILE_BYTES = 1_048_576; // 1 MB
   const fileContents: Record<string, string> = {};
 
   if (workspaceRoot) {
     for (const relPath of filePaths) {
-      const absPath = path.join(workspaceRoot, relPath);
-      if (fs.existsSync(absPath)) {
-        try {
-          const stat = fs.statSync(absPath);
-          fileContents[relPath] = stat.isDirectory()
-            ? ""
-            : fs.readFileSync(absPath, "utf-8");
-        } catch {
-          // Entry exists but can't be read — leave it out.
+      const safePath = resolveSafeWorkspacePath(workspaceRoot, relPath);
+      if (!safePath) continue;
+      try {
+        const stat = fs.statSync(safePath);
+        if (stat.isFile() && stat.size <= MAX_FILE_BYTES) {
+          fileContents[relPath] = fs.readFileSync(safePath, "utf-8");
         }
+      } catch {
+        // Entry doesn't exist or can't be read — leave it out.
       }
     }
   }
@@ -90,20 +90,47 @@ export async function runVerification(
     .find((c) => c.type === "CommandSucceeds");
 
   if (commandCheck) {
-    const config = JSON.parse(commandCheck.configJson) as {
-      command: string;
-      workingDirectory?: string;
-    };
+    let config: { command?: string; workingDirectory?: string };
+    try {
+      config = JSON.parse(commandCheck.configJson) as {
+        command?: string;
+        workingDirectory?: string;
+      };
+    } catch {
+      return {
+        passed: false,
+        failureMessage: "Invalid CommandSucceeds configuration.",
+        payload: { commitSha, commitMessage, fileContents },
+      };
+    }
 
-    const baseDir = workspaceRoot ?? os.homedir();
-    let cwd = baseDir;
+    if (!config.command || typeof config.command !== "string") {
+      return {
+        passed: false,
+        failureMessage: "CommandSucceeds check is missing a command.",
+        payload: { commitSha, commitMessage, fileContents },
+      };
+    }
+
+    let cwd = workspaceRoot ?? os.homedir();
     if (config.workingDirectory) {
-      const subDir = config.workingDirectory.replace("${workspaceRoot}", "").replace(/^\/+/, "");
+      const subDir = config.workingDirectory
+        .replace("${workspaceRoot}", "")
+        .replace(/^[/\\]+/, "");
+
       if (subDir) {
-        const candidate = path.join(baseDir, subDir);
-        if (fs.existsSync(candidate)) {
-          cwd = candidate;
-        } else if (workspaceRoot && path.basename(workspaceRoot) === subDir) {
+        if (!workspaceRoot) {
+          return {
+            passed: false,
+            failureMessage: "Open your project folder in VS Code first.",
+            payload: { commitSha, commitMessage, fileContents },
+          };
+        }
+
+        const safeDir = resolveSafeWorkspacePath(workspaceRoot, subDir);
+        if (safeDir && fs.existsSync(safeDir) && fs.statSync(safeDir).isDirectory()) {
+          cwd = safeDir;
+        } else if (path.basename(workspaceRoot) === subDir) {
           cwd = workspaceRoot;
         } else {
           return {
@@ -116,7 +143,11 @@ export async function runVerification(
     }
 
     try {
-      const result = await exec(config.command, { cwd });
+      const result = await exec(config.command, {
+        cwd,
+        timeout: 60_000,
+        maxBuffer: 5 * 1024 * 1024,
+      });
       commandOutput = result.stdout + result.stderr;
       commandExitCode = 0;
     } catch (err: unknown) {
@@ -178,6 +209,23 @@ export function watchForCommit(
 
   const interval = setInterval(check, 3000);
   return new vscode.Disposable(() => clearInterval(interval));
+}
+
+function resolveSafeWorkspacePath(workspaceRoot: string, relPath: string): string | undefined {
+  if (!relPath || path.isAbsolute(relPath)) return undefined;
+  const normalized = relPath.replace(/\\/g, "/");
+  if (normalized.split("/").includes("..")) return undefined;
+
+  try {
+    const rootReal = fs.realpathSync(workspaceRoot);
+    const candidate = path.resolve(rootReal, relPath);
+    const targetReal = fs.realpathSync(candidate);
+    const rel = path.relative(rootReal, targetReal);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) return undefined;
+    return targetReal;
+  } catch {
+    return undefined;
+  }
 }
 
 function extractFilePaths(checks: VerificationCheckConfig[]): string[] {

@@ -16,14 +16,33 @@ declare function acquireVsCodeApi(): {
 };
 const vscode = acquireVsCodeApi();
 
+const safeRenderer = new marked.Renderer();
+safeRenderer.html = ({ text }) =>
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+safeRenderer.link = ({ href, title, text }) => {
+  const safeHref = href && /^(https?:\/\/|#)/i.test(href.trim()) ? href.trim() : "#";
+  const escapedHref = safeHref.replace(/"/g, "&quot;");
+  const titleAttr = title ? ` title="${title.replace(/"/g, "&quot;")}"` : "";
+  return `<a href="${escapedHref}"${titleAttr}>${text}</a>`;
+};
+
 function md(text: string) {
-  return { __html: marked.parse(text, { breaks: true }) as string };
+  return { __html: marked.parse(text, { breaks: true, renderer: safeRenderer }) as string };
+}
+
+function escapeShellDoubleQuotes(value: string): string {
+  return value.replace(/([\\"`$])/g, "\\$1");
 }
 
 // ── State machine ─────────────────────────────────────────────────────────────
 
 type Screen =
   | { name: "loading" }
+  | { name: "load_error"; message: string }
   | { name: "signed_out" }
   | { name: "enroll"; username: string; streak: StreakDto }
   | { name: "modules"; username: string; streak: StreakDto; timeline: TimelineResult }
@@ -41,13 +60,21 @@ function findActiveStep(timeline: TimelineResult): [number, number, number] {
       const lesson = mod.days[li];
       if (!lesson.isComplete || !lesson.quizComplete) {
         const stepIdx = Math.max(0, (lesson.currentStepOrder ?? 1) - 1);
-        return [mi, li, Math.min(stepIdx, lesson.steps.length - 1)];
+        const maxIdx = Math.max(0, lesson.steps.length - 1);
+        return [mi, li, Math.min(stepIdx, maxIdx)];
       }
     }
   }
-  const mi = timeline.modules.length - 1;
-  const mod = timeline.modules[mi];
-  return [mi, mod.days.length - 1, mod.days[mod.days.length - 1].steps.length - 1];
+  if (timeline.modules.length === 0) return [0, 0, 0];
+  for (let mi = timeline.modules.length - 1; mi >= 0; mi--) {
+    const mod = timeline.modules[mi];
+    if (mod.days.length > 0) {
+      const li = mod.days.length - 1;
+      const maxIdx = Math.max(0, mod.days[li].steps.length - 1);
+      return [mi, li, maxIdx];
+    }
+  }
+  return [0, 0, 0];
 }
 
 function completedLessons(mod: ModuleDto) {
@@ -60,9 +87,9 @@ function findNextLesson(
   lessonIdx: number
 ): [number, number] | null {
   const mod = timeline.modules[moduleIdx];
-  if (lessonIdx + 1 < mod.days.length) return [moduleIdx, lessonIdx + 1];
-  if (moduleIdx + 1 < timeline.modules.length && timeline.modules[moduleIdx + 1].days.length > 0) {
-    return [moduleIdx + 1, 0];
+  if (mod && lessonIdx + 1 < mod.days.length) return [moduleIdx, lessonIdx + 1];
+  for (let mi = moduleIdx + 1; mi < timeline.modules.length; mi++) {
+    if (timeline.modules[mi].days.length > 0) return [mi, 0];
   }
   return null;
 }
@@ -134,7 +161,7 @@ function Btn({
   return <button style={{ ...base, background: "none", color: c.muted }} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 
-function StreakBar({ streak, onLibrary }: { streak: StreakDto; onLibrary: () => void }) {
+function StreakBar({ streak, onLibrary, showLibraryButton = true }: { streak: StreakDto; onLibrary: () => void; showLibraryButton?: boolean }) {
   const lives = Array.from({ length: 3 }, (_, i) => i < streak.livesRemaining);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "6px 12px", borderBottom: `1px solid ${c.border}`, fontSize: "11px", background: c.surface }}>
@@ -143,7 +170,9 @@ function StreakBar({ streak, onLibrary }: { streak: StreakDto; onLibrary: () => 
       <span style={{ display: "flex", gap: "2px", marginLeft: "auto" }}>
         {lives.map((alive, i) => <span key={i} style={{ opacity: alive ? 1 : 0.2 }}>❤️</span>)}
       </span>
-      <button onClick={onLibrary} title="Knowledge Library" style={{ background: "none", border: "none", cursor: "pointer", fontSize: "13px", opacity: 0.7 }}>📚</button>
+      {showLibraryButton && (
+        <button onClick={onLibrary} title="Knowledge Library" style={{ background: "none", border: "none", cursor: "pointer", fontSize: "13px", opacity: 0.7 }}>📚</button>
+      )}
     </div>
   );
 }
@@ -200,18 +229,67 @@ function SignedOutScreen() {
   );
 }
 
+function LoadErrorScreen({ message }: { message: string }) {
+  return (
+    <div style={{ padding: "24px 16px" }}>
+      <div style={{ fontWeight: 700, fontSize: "13px", color: c.failed, marginBottom: "6px" }}>Could not reach Foundry API</div>
+      <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.5, marginBottom: "14px" }}>{message}</div>
+      <div style={{ display: "flex", gap: "8px" }}>
+        <Btn onClick={() => vscode.postMessage({ command: "refresh" })}>Retry</Btn>
+        <Btn variant="ghost" onClick={() => vscode.postMessage({ command: "signOut" })}>Sign out</Btn>
+      </div>
+    </div>
+  );
+}
+
 function EnrollScreen({ username, streak }: { username: string; streak: StreakDto }) {
+  const [enrolling, setEnrolling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handler = (e: MessageEvent) => {
+      if (e.data?.type === "enrollError") {
+        setError(e.data.message || "Enrollment failed.");
+        setEnrolling(false);
+      }
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, []);
+
   return (
     <div>
-      <StreakBar streak={streak} onLibrary={() => {}} />
+      <StreakBar streak={streak} onLibrary={() => {}} showLibraryButton={false} />
       <div style={{ padding: "16px" }}>
-        <div style={{ fontSize: "11px", color: c.muted, marginBottom: "12px" }}>@{username}</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+          <div style={{ fontSize: "11px", color: c.muted }}>@{username}</div>
+          <Btn variant="ghost" onClick={() => vscode.postMessage({ command: "signOut" })}>Sign out</Btn>
+        </div>
         <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "6px" }}>Evently</div>
         <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.6, marginBottom: "16px" }}>
           Build a real event booking platform. 10 modules from C# basics to a deployed API with a React frontend.
         </div>
-        <Btn onClick={() => vscode.postMessage({ command: "enroll", curriculumId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890" })}>
-          Start Learning →
+        {error && (
+          <div style={{ marginBottom: "12px", padding: "8px 10px", borderRadius: "4px", border: `1px solid ${c.failed}`, color: c.failed, fontSize: "11px" }}>
+            ✗ {error}
+          </div>
+        )}
+        <Btn
+          disabled={enrolling}
+          onClick={() => {
+            setEnrolling(true);
+            setError(null);
+            vscode.postMessage({ command: "enroll", curriculumId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890" });
+          }}
+        >
+          {enrolling ? (
+            <>
+              <Spinner size={12} />
+              <span>Enrolling...</span>
+            </>
+          ) : (
+            "Start Learning →"
+          )}
         </Btn>
       </div>
     </div>
@@ -270,7 +348,7 @@ function ModuleListScreen({ username, streak, timeline, onSelectLesson, onLibrar
                   return (
                     <button
                       key={lesson.id}
-                      onClick={() => onSelectLesson(mi, li, Math.min(stepIdx, lesson.steps.length - 1))}
+                      onClick={() => onSelectLesson(mi, li, Math.min(stepIdx, Math.max(0, lesson.steps.length - 1)))}
                       style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", padding: "5px 8px", background: "none", border: "none", cursor: "pointer", color: c.fg, textAlign: "left", borderRadius: "4px" }}
                       onMouseEnter={e => (e.currentTarget.style.background = c.listHover)}
                       onMouseLeave={e => (e.currentTarget.style.background = "none")}
@@ -310,26 +388,48 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
   onNextLesson: () => void;
 }) {
   const mod = timeline.modules[moduleIdx];
-  const lesson = mod.days[lessonIdx];
-  const step = lesson.steps[stepIdx];
+  const lesson = mod?.days[lessonIdx];
+  const step = lesson?.steps[stepIdx];
 
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState<{ passed: boolean; message: string | null; commitMsg: string | null; commitExpl: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Reset when step changes
+  if (!mod || !lesson || !step) {
+    return (
+      <div style={{ padding: "16px" }}>
+        <div style={{ fontSize: "12px", color: c.muted, marginBottom: "10px" }}>No step available here.</div>
+        <Btn onClick={onModules}>Back to modules</Btn>
+      </div>
+    );
+  }
+
+  // Reset when step changes and notify extension host of active step
   useEffect(() => {
     setCheckResult(null);
     setCopied(false);
     setChecking(false);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     bodyRef.current?.scrollTo(0, 0);
+    vscode.postMessage({ command: "activeStep", stepId: step.id });
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
   }, [step.id]);
 
-  // Listen for check results from extension host
+  // Listen for check results from extension host (filtered by taskId)
   useEffect(() => {
     const handler = (e: MessageEvent) => {
       const msg = e.data;
+      if (msg.taskId && msg.taskId !== step.id) return;
       if (msg.type === "taskComplete") {
         setCheckResult({ passed: true, message: null, commitMsg: msg.suggestedCommitMessage, commitExpl: msg.commitMessageExplanation });
         setChecking(false);
@@ -347,6 +447,7 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
 
   const doneSteps = lesson.steps.filter(s => s.isComplete).length;
   const totalSteps = lesson.steps.length;
+  const firstIncompleteIdx = lesson.steps.findIndex(s => s.requiresVerification && !s.isComplete);
   const allStepsComplete = lesson.isComplete;
   const isLastStep = stepIdx === lesson.steps.length - 1;
   const hasQuiz = lesson.hasQuiz !== false;
@@ -365,7 +466,8 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
   function handleCopy(text: string) {
     vscode.postMessage({ command: "copyToClipboard", text });
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
   }
 
   function goNext() {
@@ -445,9 +547,9 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
                     )}
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", background: c.surface, border: `1px solid ${c.border}`, borderRadius: "4px", padding: "6px 10px" }}>
                       <code style={{ flex: 1, fontSize: "11px", fontFamily: "var(--vscode-editor-font-family, monospace)", wordBreak: "break-all", color: c.fg }}>
-                        git commit -m "{checkResult.commitMsg}"
+                        git commit -m "{escapeShellDoubleQuotes(checkResult.commitMsg)}"
                       </code>
-                      <Btn variant="ghost" onClick={() => handleCopy(`git commit -m "${checkResult.commitMsg}"`)}>
+                      <Btn variant="ghost" onClick={() => handleCopy(`git commit -m "${escapeShellDoubleQuotes(checkResult.commitMsg!)}"`)}>
                         {copied ? "✓" : "Copy"}
                       </Btn>
                     </div>
@@ -475,23 +577,32 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
             </Btn>
           ) : null}
 
-          {/* Next step / go to quiz */}
+          {/* Next step / go to quiz / jump to incomplete step */}
           {(step.isComplete || !step.requiresVerification) && (
-            <Btn
-              variant={isLastStep && allStepsComplete ? "primary" : "secondary"}
-              onClick={goNext}
-              disabled={isLastStep && (!allStepsComplete)}
-            >
-              {isLastStep && allStepsComplete
-                ? hasQuiz
-                  ? "Take the quiz →"
-                  : hasNextLesson
-                  ? "Next lesson →"
-                  : "Back to modules"
-                : isLastStep
-                ? "Complete all steps first"
-                : "Next step →"}
-            </Btn>
+            isLastStep && !allStepsComplete && firstIncompleteIdx !== -1 ? (
+              <Btn
+                variant="secondary"
+                onClick={() => vscode.postMessage({ command: "navigateStep", moduleIdx, lessonIdx, stepIdx: firstIncompleteIdx })}
+              >
+                Go to incomplete step {firstIncompleteIdx + 1} →
+              </Btn>
+            ) : (
+              <Btn
+                variant={isLastStep && allStepsComplete ? "primary" : "secondary"}
+                onClick={goNext}
+                disabled={isLastStep && !allStepsComplete}
+              >
+                {isLastStep && allStepsComplete
+                  ? hasQuiz
+                    ? "Take the quiz →"
+                    : hasNextLesson
+                    ? "Next lesson →"
+                    : "Back to modules"
+                  : isLastStep
+                  ? "Complete all steps first"
+                  : "Next step →"}
+              </Btn>
+            )
           )}
         </div>
       </div>
@@ -511,20 +622,32 @@ function QuizScreen({ lesson, enrollmentId, hasNextLesson, onResult, onNoQuizCon
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError(null);
+    setSubmitError(null);
     vscode.postMessage({ command: "getQuiz", enrollmentId, lessonId: lesson.id });
 
     const handler = (e: MessageEvent) => {
       const msg = e.data;
+      if (msg.lessonId && msg.lessonId !== lesson.id) return;
       if (msg.type === "quizLoaded") {
         setQuiz(msg.quiz);
         setLoading(false);
+      } else if (msg.type === "quizLoadError") {
+        setLoadError(msg.message || "Failed to load quiz.");
+        setLoading(false);
       } else if (msg.type === "quizResult") {
         onResultRef.current(msg.result);
+        setSubmitting(false);
+      } else if (msg.type === "quizError") {
+        setSubmitError(msg.message || "Failed to submit quiz.");
         setSubmitting(false);
       }
     };
@@ -533,13 +656,25 @@ function QuizScreen({ lesson, enrollmentId, hasNextLesson, onResult, onNoQuizCon
   }, [lesson.id, enrollmentId]);
 
   if (loading) return <LoadingScreen label="Loading quiz..." />;
+  if (loadError) {
+    return (
+      <div style={{ padding: "16px" }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0, marginBottom: "10px", display: "block" }}>← Back</button>
+        <div style={{ color: c.failed, fontSize: "12px", marginBottom: "10px" }}>✗ {loadError}</div>
+        <Btn onClick={() => { setLoading(true); setLoadError(null); vscode.postMessage({ command: "getQuiz", enrollmentId, lessonId: lesson.id }); }}>Retry</Btn>
+      </div>
+    );
+  }
   if (!quiz) return null;
 
   if (quiz.alreadyPassed) {
     return (
       <div style={{ padding: "16px" }}>
-        <div style={{ color: c.passed, fontWeight: 700, marginBottom: "8px" }}>✓ Already passed this quiz</div>
-        <Btn onClick={onBack}>Back</Btn>
+        <div style={{ color: c.passed, fontWeight: 700, marginBottom: "10px" }}>✓ Already passed this quiz</div>
+        <div style={{ display: "flex", gap: "8px" }}>
+          <Btn onClick={onNoQuizContinue}>{hasNextLesson ? "Next lesson →" : "Back to modules"}</Btn>
+          <Btn variant="secondary" onClick={onBack}>Back to step</Btn>
+        </div>
       </div>
     );
   }
@@ -568,6 +703,7 @@ function QuizScreen({ lesson, enrollmentId, hasNextLesson, onResult, onNoQuizCon
   function handleSubmit() {
     if (!quiz) return;
     setSubmitting(true);
+    setSubmitError(null);
     const ans = quiz.questions.map((_, i) => answers[i] ?? 0);
     vscode.postMessage({ command: "submitQuiz", enrollmentId, lessonId: lesson.id, answers: ans });
   }
@@ -603,6 +739,12 @@ function QuizScreen({ lesson, enrollmentId, hasNextLesson, onResult, onNoQuizCon
           </div>
         </div>
       ))}
+
+      {submitError && (
+        <div style={{ marginBottom: "10px", padding: "8px 10px", borderRadius: "4px", border: `1px solid ${c.failed}`, color: c.failed, fontSize: "11px" }}>
+          ✗ {submitError}
+        </div>
+      )}
 
       <Btn onClick={handleSubmit} disabled={!allAnswered || submitting}>
         {submitting ? (
@@ -730,6 +872,7 @@ function LibraryScreen({ library, onBack }: {
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "loading" });
   const [library, setLibrary] = useState<LibraryResult | null>(null);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
 
   useEffect(() => {
@@ -737,14 +880,32 @@ export function App() {
       const msg = e.data;
       switch (msg.type) {
         case "signedOut":
+          setLibrary(null);
+          setLibraryError(null);
+          setShowLibrary(false);
           setScreen({ name: "signed_out" });
+          break;
+        case "loadError":
+          setScreen({ name: "load_error", message: msg.message || "Unknown error." });
           break;
         case "enroll":
           setScreen({ name: "enroll", username: msg.username, streak: msg.streak });
           break;
         case "timeline": {
-          const [mi, li, si] = findActiveStep(msg.timeline);
-          setScreen({ name: "step", username: msg.username, streak: msg.streak, timeline: msg.timeline, moduleIdx: mi, lessonIdx: li, stepIdx: si });
+          setScreen(prev => {
+            if (prev.name === "step" || prev.name === "modules" || prev.name === "quiz" || prev.name === "quiz_result") {
+              if (prev.name === "modules") {
+                return { ...prev, username: msg.username, streak: msg.streak, timeline: msg.timeline };
+              }
+              const mod = msg.timeline.modules[prev.moduleIdx];
+              const lesson = mod?.days[prev.lessonIdx];
+              if (mod && lesson) {
+                return { ...prev, username: msg.username, streak: msg.streak, timeline: msg.timeline };
+              }
+            }
+            const [mi, li, si] = findActiveStep(msg.timeline);
+            return { name: "step", username: msg.username, streak: msg.streak, timeline: msg.timeline, moduleIdx: mi, lessonIdx: li, stepIdx: si };
+          });
           break;
         }
         case "navigateStep":
@@ -764,7 +925,7 @@ export function App() {
                   s.id === msg.taskId ? { ...s, isComplete: true } : s
                 );
                 const verifiable = steps.filter(s => s.requiresVerification);
-                const isComplete = verifiable.length > 0 && verifiable.every(s => s.isComplete);
+                const isComplete = verifiable.every(s => s.isComplete);
                 return { ...d, steps, isComplete };
               }),
             }));
@@ -772,7 +933,11 @@ export function App() {
           });
           break;
         case "libraryLoaded":
+          setLibraryError(null);
           setLibrary(msg.library);
+          break;
+        case "libraryError":
+          setLibraryError(msg.message || "Failed to load library.");
           break;
       }
     };
@@ -782,12 +947,31 @@ export function App() {
   }, []);
 
   // Show library overlay
-  if (showLibrary && screen.name !== "loading" && screen.name !== "signed_out") {
-    if (!library) return <LoadingScreen label="Loading library..." />;
+  if (showLibrary && screen.name !== "loading" && screen.name !== "signed_out" && screen.name !== "load_error") {
+    if (libraryError) {
+      return (
+        <div style={{ padding: "16px" }}>
+          <button onClick={() => setShowLibrary(false)} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0, marginBottom: "10px", display: "block" }}>← Back</button>
+          <div style={{ color: c.failed, fontSize: "12px", marginBottom: "10px" }}>✗ {libraryError}</div>
+          <Btn onClick={() => { setLibraryError(null); vscode.postMessage({ command: "loadLibrary" }); }}>Retry</Btn>
+        </div>
+      );
+    }
+    if (!library) {
+      return (
+        <div>
+          <div style={{ padding: "12px 16px 0" }}>
+            <button onClick={() => setShowLibrary(false)} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0 }}>← Back</button>
+          </div>
+          <LoadingScreen label="Loading library..." />
+        </div>
+      );
+    }
     return <LibraryScreen library={library} onBack={() => setShowLibrary(false)} />;
   }
 
   if (screen.name === "loading") return <LoadingScreen />;
+  if (screen.name === "load_error") return <LoadErrorScreen message={screen.message} />;
   if (screen.name === "signed_out") return <SignedOutScreen />;
   if (screen.name === "enroll") return <EnrollScreen username={screen.username} streak={screen.streak} />;
 
@@ -795,6 +979,7 @@ export function App() {
 
   function openLibrary() {
     setLibrary(null);
+    setLibraryError(null);
     vscode.postMessage({ command: "loadLibrary" });
     setShowLibrary(true);
   }
@@ -858,10 +1043,12 @@ export function App() {
         onModules={goModules}
         onModuleClick={mi => {
           const mod = timeline.modules[mi];
+          if (!mod || mod.days.length === 0) return;
           const li = Math.max(0, mod.days.findIndex(d => !d.isComplete || !d.quizComplete));
-          const lesson = mod.days[li === -1 ? 0 : li];
+          const safeLi = li === -1 ? 0 : li;
+          const lesson = mod.days[safeLi];
           const si = Math.max(0, (lesson.currentStepOrder ?? 1) - 1);
-          setScreen({ ...screen, moduleIdx: mi, lessonIdx: li === -1 ? 0 : li, stepIdx: Math.min(si, lesson.steps.length - 1) });
+          setScreen({ ...screen, moduleIdx: mi, lessonIdx: safeLi, stepIdx: Math.min(si, Math.max(0, lesson.steps.length - 1)) });
         }}
         onLibrary={openLibrary}
         onQuiz={() => setScreen({ ...screen, name: "quiz" })}
@@ -872,7 +1059,10 @@ export function App() {
 
   if (screen.name === "quiz") {
     const { moduleIdx, lessonIdx } = screen;
-    const lesson = timeline.modules[moduleIdx].days[lessonIdx];
+    const lesson = timeline.modules[moduleIdx]?.days[lessonIdx];
+    if (!lesson) {
+      return <ModuleListScreen username={username} streak={streak} timeline={timeline} onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })} onLibrary={openLibrary} />;
+    }
     const hasNextLesson = findNextLesson(timeline, moduleIdx, lessonIdx) !== null;
     return (
       <QuizScreen
@@ -881,20 +1071,27 @@ export function App() {
         hasNextLesson={hasNextLesson}
         onResult={result => setScreen({ ...screen, name: "quiz_result", result })}
         onNoQuizContinue={() => advanceFromLesson(moduleIdx, lessonIdx)}
-        onBack={() => setScreen({ ...screen, name: "step", stepIdx: lesson.steps.length - 1 })}
+        onBack={() => setScreen({ ...screen, name: "step", stepIdx: Math.max(0, lesson.steps.length - 1) })}
       />
     );
   }
 
   if (screen.name === "quiz_result") {
     const { moduleIdx, lessonIdx, result } = screen;
-    const lesson = timeline.modules[moduleIdx].days[lessonIdx];
+    const lesson = timeline.modules[moduleIdx]?.days[lessonIdx];
+    if (!lesson) {
+      return <ModuleListScreen username={username} streak={streak} timeline={timeline} onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })} onLibrary={openLibrary} />;
+    }
     return (
       <QuizResultScreen
         result={result}
         lessonTitle={lesson.title}
         onContinue={() => {
-          vscode.postMessage({ command: "refresh" });
+          if (result.passed) {
+            vscode.postMessage({ command: "refresh" });
+          } else {
+            advanceFromLesson(moduleIdx, lessonIdx);
+          }
         }}
         onRetry={() => setScreen({ ...screen, name: "quiz" })}
       />

@@ -4,6 +4,7 @@
   "description": "Learn full-stack .NET development by building a real project, one task at a time.",
   "version": "0.3.1",
   "publisher": "coderold67",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -16,9 +17,7 @@
     "learning",
     "tutorial"
   ],
-  "activationEvents": [
-    "onStartupFinished"
-  ],
+  "activationEvents": [],
   "main": "./dist/extension.js",
   "icon": "assets/icon.png",
   "repository": {
@@ -67,6 +66,7 @@
       "properties": {
         "foundry.apiUrl": {
           "type": "string",
+          "scope": "application",
           "default": "https://foundry-api-coderold.azurewebsites.net",
           "description": ".NET Foundry API base URL."
         }
@@ -74,7 +74,8 @@
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run build",
+    "vscode:prepublish": "npm run typecheck && npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "npm run build:ext && npm run build:web",
     "build:ext": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --minify --jsx=automatic",
     "build:web": "esbuild src/webview/index.tsx --bundle --outfile=dist/webview.js --format=iife --minify --jsx=automatic",

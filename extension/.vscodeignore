@@ -1,5 +1,7 @@
 src/**
 node_modules/**
 .vscode/**
-tsconfig.json
+tsconfig*.json
 *.map
+*.vsix
+assets/icon.svg

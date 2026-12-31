@@ -117,17 +117,58 @@ export interface LibraryResult {
 
 // ── HTTP client ───────────────────────────────────────────────────────────────
 
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly body?: unknown
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 function apiUrl(): string {
-  return vscode.workspace
+  const raw = vscode.workspace
     .getConfiguration("foundry")
     .get<string>("apiUrl", "https://foundry-api-coderold.azurewebsites.net")
+    .trim()
     .replace(/\/$/, "");
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`Invalid foundry.apiUrl: ${raw}`);
+  }
+
+  const isLoopback =
+    parsed.hostname === "localhost" ||
+    parsed.hostname === "127.0.0.1" ||
+    parsed.hostname === "[::1]";
+
+  if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLoopback)) {
+    throw new Error("foundry.apiUrl must use https:// (or http:// for localhost only).");
+  }
+
+  return raw;
+}
+
+async function parseJsonSafe(response: Response): Promise<unknown> {
+  const text = await response.text().catch(() => "");
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 }
 
 async function request<T>(
   path: string,
   token: string | undefined,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  allowStatuses: number[] = []
 ): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -135,14 +176,28 @@ async function request<T>(
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const response = await fetch(`${apiUrl()}${path}`, { ...options, headers });
+  const response = await fetch(`${apiUrl()}${path}`, {
+    ...options,
+    headers,
+    signal: options.signal ?? AbortSignal.timeout(30_000),
+  });
 
-  if (!response.ok) {
-    const text = await response.text().catch(() => response.statusText);
-    throw new Error(`${response.status}: ${text}`);
+  if (!response.ok && !allowStatuses.includes(response.status)) {
+    const body = await parseJsonSafe(response);
+    const msg =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : typeof body === "string" && body
+        ? body
+        : response.statusText;
+    throw new ApiError(response.status, `${response.status}: ${msg}`, body);
   }
 
-  return response.json() as Promise<T>;
+  const parsed = await parseJsonSafe(response);
+  if (parsed === undefined || typeof parsed === "string") {
+    throw new ApiError(response.status, "Unexpected non-JSON response from server.", parsed);
+  }
+  return parsed as T;
 }
 
 // ── API calls ─────────────────────────────────────────────────────────────────
@@ -172,7 +227,13 @@ export const completeStep = (
   request<CompleteStepResult>(
     `/api/enrollments/${enrollmentId}/steps/${stepId}/complete`,
     token,
-    { method: "POST", body: JSON.stringify(payload) });
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(90_000),
+    },
+    [422]
+  );
 
 export const getQuiz = (token: string, enrollmentId: string, lessonId: string) =>
   request<GetQuizResult>(
@@ -187,7 +248,9 @@ export const submitQuiz = (
   request<SubmitQuizResult>(
     `/api/enrollments/${enrollmentId}/lessons/${lessonId}/quiz`,
     token,
-    { method: "POST", body: JSON.stringify({ answers }) });
+    { method: "POST", body: JSON.stringify({ answers }) },
+    [422]
+  );
 
 export const getLibrary = (token: string) =>
   request<LibraryResult>("/api/library", token);
