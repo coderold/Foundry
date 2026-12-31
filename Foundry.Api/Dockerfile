@@ -2,23 +2,19 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Copy solution and all project files first so restore layer is cached
-# independently of source changes.
-COPY Foundry.slnx ./
+# Copy project files first so restore layer is cached independently of source changes.
 COPY src/Foundry.Domain/Foundry.Domain.csproj                           src/Foundry.Domain/
 COPY src/Foundry.Application/Foundry.Application.csproj                 src/Foundry.Application/
 COPY src/Foundry.Infrastructure/Foundry.Infrastructure.csproj           src/Foundry.Infrastructure/
 COPY src/Foundry.Api/Foundry.Api.csproj                                 src/Foundry.Api/
-COPY tests/Foundry.Domain.Tests/Foundry.Domain.Tests.csproj             tests/Foundry.Domain.Tests/
-COPY tests/Foundry.Application.Tests/Foundry.Application.Tests.csproj   tests/Foundry.Application.Tests/
-COPY tests/Foundry.Api.IntegrationTests/Foundry.Api.IntegrationTests.csproj tests/Foundry.Api.IntegrationTests/
 
-# Restore the whole solution so all transitive deps are resolved.
-RUN dotnet restore Foundry.slnx
+# Restore only the API project and its dependencies.
+RUN dotnet restore src/Foundry.Api/Foundry.Api.csproj
 
 # Copy the rest of the source and publish.
 COPY src/ src/
 RUN dotnet publish src/Foundry.Api/Foundry.Api.csproj \
+    --no-restore \
     --configuration Release \
     --output /app/publish
 
@@ -30,7 +26,7 @@ WORKDIR /app
 RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
 USER appuser
 
-COPY --from=build /app/publish .
+COPY --from=build --chown=appuser:appgroup /app/publish .
 
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080

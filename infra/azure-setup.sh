@@ -3,6 +3,9 @@
 # Run with: az login, then set the required env vars below and execute this script.
 set -euo pipefail
 
+command -v az >/dev/null 2>&1 || { echo "az CLI is required." >&2; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo "jq is required." >&2; exit 1; }
+
 RESOURCE_GROUP="foundry-rg"
 LOCATION="japaneast"
 APP_NAME="foundry-api-coderold"
@@ -29,20 +32,13 @@ az postgres flexible-server create \
   --tier Burstable \
   --storage-size 32 \
   --version 16 \
-  --public-access none \
+  --public-access 0.0.0.0 \
   --yes
 
 az postgres flexible-server db create \
   --resource-group "$RESOURCE_GROUP" \
   --server-name "$DB_SERVER_NAME" \
   --name "$DB_NAME"
-
-az postgres flexible-server firewall-rule create \
-  --resource-group "$RESOURCE_GROUP" \
-  --name "$DB_SERVER_NAME" \
-  --rule-name AllowAzureServices \
-  --start-ip-address 0.0.0.0 \
-  --end-ip-address 0.0.0.0
 
 DB_HOST="${DB_SERVER_NAME}.postgres.database.azure.com"
 CONNECTION_STRING="Host=${DB_HOST};Port=5432;Database=${DB_NAME};Username=${DB_ADMIN_USER};Password=${DB_ADMIN_PASSWORD};SSL Mode=Require"
@@ -62,17 +58,41 @@ az webapp create \
   --container-image-name "ghcr.io/${GITHUB_REPO,,}/foundry-api:latest"
 
 echo "Configuring app settings..."
+az webapp config set \
+  --resource-group "$RESOURCE_GROUP" \
+  --name "$APP_NAME" \
+  --always-on true
+
+az webapp update \
+  --resource-group "$RESOURCE_GROUP" \
+  --name "$APP_NAME" \
+  --https-only true
+
+SETTINGS_FILE=$(mktemp)
+chmod 600 "$SETTINGS_FILE"
+trap 'rm -f "$SETTINGS_FILE"' EXIT
+
+jq -n \
+  --arg conn "$CONNECTION_STRING" \
+  --arg jwt "$JWT_SECRET" \
+  --arg ghId "$GITHUB_CLIENT_ID" \
+  --arg ghSecret "$GITHUB_CLIENT_SECRET" \
+  '[
+    {"name": "ASPNETCORE_ENVIRONMENT", "value": "Production"},
+    {"name": "ASPNETCORE_FORWARDEDHEADERS_ENABLED", "value": "true"},
+    {"name": "WEBSITES_PORT", "value": "8080"},
+    {"name": "ConnectionStrings__Default", "value": $conn},
+    {"name": "Jwt__Secret", "value": $jwt},
+    {"name": "Jwt__Issuer", "value": "foundry-api"},
+    {"name": "Jwt__Audience", "value": "foundry-extension"},
+    {"name": "GitHub__ClientId", "value": $ghId},
+    {"name": "GitHub__ClientSecret", "value": $ghSecret}
+  ]' > "$SETTINGS_FILE"
+
 az webapp config appsettings set \
   --resource-group "$RESOURCE_GROUP" \
   --name "$APP_NAME" \
-  --settings \
-    ASPNETCORE_ENVIRONMENT=Production \
-    "ConnectionStrings__Default=${CONNECTION_STRING}" \
-    "Jwt__Secret=${JWT_SECRET}" \
-    Jwt__Issuer=foundry-api \
-    Jwt__Audience=foundry-extension \
-    "GitHub__ClientId=${GITHUB_CLIENT_ID}" \
-    "GitHub__ClientSecret=${GITHUB_CLIENT_SECRET}"
+  --settings "@${SETTINGS_FILE}"
 
 echo "Creating service principal for GitHub Actions..."
 SUBSCRIPTION_ID=$(az account show --query id -o tsv)

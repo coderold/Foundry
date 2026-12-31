@@ -250,7 +250,7 @@ Your repository exists. It is empty, but it's tracking this folder. Every file y
             requiresVerification: true,
             tip: "git init creates the .git folder — never delete or modify it manually",
             checks: new[] {
-                Check(VerificationCheckType.CommandSucceeds, """{"command":"git status","workingDirectory":"Evently"}""")
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git status"}""")
             });
 
         AddStep(db, m0l3.Id,
@@ -1628,7 +1628,7 @@ The tables now exist in Postgres.
             commitMessagePattern: @"^chore\(infra\):",
             commitMessageExplanation: "chore = setup work. infra = scope. The infrastructure layer is scaffolding, not a feature.",
             checks: new[] {
-                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Infrastructure/Persistence/Migrations"}"""),
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs"}"""),
                 Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Infrastructure"}""")
             });
 
@@ -1713,7 +1713,11 @@ dotnet add src/Evently.Api reference src/Evently.Application
 
 Create `src/Evently.Application/Events/CreateEventCommand.cs`:
 
+First, define `IAppDbContext` in `src/Evently.Application/Common/IAppDbContext.cs` (so Application never depends on Infrastructure directly), then create `src/Evently.Application/Events/CreateEventCommand.cs`:
+
 ```csharp
+using Evently.Application.Common;
+using Evently.Domain.Entities;
 using MediatR;
 
 namespace Evently.Application.Events;
@@ -1724,7 +1728,7 @@ public record CreateEventCommand(
     DateTime StartsAt,
     int Capacity) : IRequest<Guid>;
 
-public sealed class CreateEventCommandHandler(AppDbContext db)
+public sealed class CreateEventCommandHandler(IAppDbContext db)
     : IRequestHandler<CreateEventCommand, Guid>
 {
     public async Task<Guid> Handle(CreateEventCommand request, CancellationToken ct)
@@ -1947,10 +1951,21 @@ dotnet add src/Evently.Api package Microsoft.AspNetCore.Authentication.JwtBearer
 Create `src/Evently.Application/Auth/LoginCommand.cs`:
 
 ```csharp
+Add the EF Core and JWT packages to `Evently.Application` so the command handler compiles cleanly:
+
+```bash
+dotnet add src/Evently.Application package Microsoft.EntityFrameworkCore
+dotnet add src/Evently.Application package Microsoft.Extensions.Configuration.Abstractions
+dotnet add src/Evently.Application package System.IdentityModel.Tokens.Jwt
+```
+
+```csharp
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Evently.Application.Common;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 
@@ -1958,7 +1973,7 @@ namespace Evently.Application.Auth;
 
 public record LoginCommand(string Email, string Password) : IRequest<string>;
 
-public sealed class LoginCommandHandler(AppDbContext db, IConfiguration config)
+public sealed class LoginCommandHandler(IAppDbContext db, IConfiguration config)
     : IRequestHandler<LoginCommand, string>
 {
     public async Task<string> Handle(LoginCommand request, CancellationToken ct)
