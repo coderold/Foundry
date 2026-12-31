@@ -1,11 +1,9 @@
 using Foundry.Domain.Enums;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Foundry.Application.Verification.Strategies;
 
 /// <summary>
-/// Passes when the commit message matches the given regex pattern.
+/// Passes when the commit message or target file matches the given regex pattern.
 /// Useful for enforcing Conventional Commits format.
 /// Config: { "pattern": "^feat\\(domain\\):", "target": "commitMessage" }
 /// target can be "commitMessage" (default) or a file path.
@@ -19,41 +17,49 @@ public sealed class PatternMatchesStrategy : IVerificationStrategy
         VerificationContext context,
         CancellationToken cancellationToken = default)
     {
-        var config = JsonSerializer.Deserialize<PatternMatchesConfig>(configJson,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-            ?? throw new InvalidOperationException("Invalid PatternMatches config.");
+        var config = VerificationStrategyHelpers.TryDeserialize<PatternMatchesConfig>(configJson);
+        if (config is null || string.IsNullOrWhiteSpace(config.Pattern))
+            return Task.FromResult(new VerificationResult(false, "Invalid PatternMatches verification configuration."));
 
-        var options = config.CaseInsensitive ? RegexOptions.IgnoreCase : RegexOptions.None;
+        bool isCommitMessage = string.IsNullOrEmpty(config.Target) ||
+            string.Equals(config.Target, "commitMessage", StringComparison.OrdinalIgnoreCase);
 
         string subject;
         string subjectLabel;
 
-        if (string.IsNullOrEmpty(config.Target) || config.Target == "commitMessage")
+        if (isCommitMessage)
         {
             subject = context.CommitMessage;
             subjectLabel = "commit message";
         }
         else
         {
-            if (!context.FileContents.TryGetValue(config.Target, out var fileContent))
+            if (!VerificationStrategyHelpers.TryGetFileContent(context.FileContents, config.Target!, out var fileContent))
                 return Task.FromResult(new VerificationResult(false, $"`{config.Target}` was not found."));
 
             subject = fileContent;
             subjectLabel = $"`{config.Target}`";
         }
 
-        bool passed = Regex.IsMatch(subject, config.Pattern, options);
+        var (timedOut, passed) = VerificationStrategyHelpers.TryRegexMatch(
+            subject, config.Pattern, config.CaseInsensitive);
+
+        if (timedOut)
+            return Task.FromResult(new VerificationResult(false, $"Pattern check for {subjectLabel} timed out."));
+
+        var hint = isCommitMessage
+            ? "Check the commit message format and try again."
+            : "Check the file contents and try again.";
 
         var message = passed
             ? $"The {subjectLabel} matches the expected pattern."
-            : $"The {subjectLabel} does not match the expected pattern `{config.Pattern}`. " +
-              $"Check the commit message format and try again.";
+            : $"The {subjectLabel} does not match the expected pattern `{config.Pattern}`. {hint}";
 
         return Task.FromResult(new VerificationResult(passed, message));
     }
 
     private sealed record PatternMatchesConfig(
-        string Pattern,
+        string? Pattern,
         string? Target = null,
         bool CaseInsensitive = false);
 }

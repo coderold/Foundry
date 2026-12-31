@@ -1,6 +1,4 @@
 using Foundry.Domain.Enums;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Foundry.Application.Verification.Strategies;
 
@@ -17,18 +15,18 @@ public sealed class FileContainsStrategy : IVerificationStrategy
         VerificationContext context,
         CancellationToken cancellationToken = default)
     {
-        var config = JsonSerializer.Deserialize<FileContainsConfig>(configJson,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-            ?? throw new InvalidOperationException("Invalid FileContains config.");
+        var config = VerificationStrategyHelpers.TryDeserialize<FileContainsConfig>(configJson);
+        if (config is null || string.IsNullOrWhiteSpace(config.Path) || string.IsNullOrWhiteSpace(config.Pattern))
+            return Task.FromResult(new VerificationResult(false, "Invalid FileContains verification configuration."));
 
-        if (!context.FileContents.TryGetValue(config.Path, out var content))
+        if (!VerificationStrategyHelpers.TryGetFileContent(context.FileContents, config.Path, out var content))
             return Task.FromResult(new VerificationResult(false, $"`{config.Path}` was not found."));
 
-        var options = config.CaseInsensitive
-            ? RegexOptions.IgnoreCase
-            : RegexOptions.None;
+        var (timedOut, passed) = VerificationStrategyHelpers.TryRegexMatch(
+            content, config.Pattern, config.CaseInsensitive);
 
-        bool passed = Regex.IsMatch(content, config.Pattern, options);
+        if (timedOut)
+            return Task.FromResult(new VerificationResult(false, $"`{config.Path}` pattern check timed out."));
 
         var message = passed
             ? $"`{config.Path}` contains the expected content."
@@ -38,7 +36,7 @@ public sealed class FileContainsStrategy : IVerificationStrategy
     }
 
     private sealed record FileContainsConfig(
-        string Path,
-        string Pattern,
+        string? Path,
+        string? Pattern,
         bool CaseInsensitive = false);
 }

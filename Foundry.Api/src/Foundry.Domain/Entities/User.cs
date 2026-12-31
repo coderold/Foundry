@@ -29,10 +29,13 @@ public sealed class User
 
     public static User Create(long gitHubId, string gitHubUsername, string displayName, string email, string timeZoneId)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(gitHubId);
         ArgumentException.ThrowIfNullOrWhiteSpace(gitHubUsername);
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
         ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out _))
+            throw new ArgumentException($"Invalid timezone identifier '{timeZoneId}'.", nameof(timeZoneId));
 
         return new User
         {
@@ -46,11 +49,16 @@ public sealed class User
         };
     }
 
-    public void UpdateProfile(string displayName, string timeZoneId)
+    public void UpdateProfile(string displayName, string timeZoneId, string? gitHubUsername = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
         ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out _))
+            throw new ArgumentException($"Invalid timezone identifier '{timeZoneId}'.", nameof(timeZoneId));
+
         DisplayName = displayName;
         TimeZoneId = timeZoneId;
+        if (!string.IsNullOrWhiteSpace(gitHubUsername))
+            GitHubUsername = gitHubUsername;
     }
 }

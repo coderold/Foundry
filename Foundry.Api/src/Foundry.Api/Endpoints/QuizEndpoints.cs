@@ -1,3 +1,4 @@
+using FluentValidation;
 using Foundry.Application.Quiz;
 using MediatR;
 using System.Security.Claims;
@@ -60,12 +61,23 @@ public static class QuizEndpoints
                         ? Results.Ok(result)
                         : Results.UnprocessableEntity(result);
                 }
+                catch (ValidationException ex)
+                {
+                    return Results.ValidationProblem(
+                        ex.Errors.GroupBy(e => e.PropertyName)
+                            .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray()));
+                }
+                catch (KeyNotFoundException ex)
+                {
+                    return Results.NotFound(new { error = ex.Message });
+                }
                 catch (InvalidOperationException ex)
                 {
                     return Results.BadRequest(new { error = ex.Message });
                 }
             })
         .RequireAuthorization()
+        .RequireRateLimiting("api")
         .WithName("SubmitQuiz")
         .WithTags("Quiz")
         .WithSummary("Submit quiz answers — returns feedback and unlocks library entry on pass");

@@ -2,6 +2,7 @@ using Foundry.Application.Common;
 using Foundry.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace Foundry.Application.Quiz;
 
@@ -15,12 +16,23 @@ public sealed class SubmitQuizCommandHandler(IAppDbContext db)
             .FirstOrDefaultAsync(
                 e => e.Id == request.EnrollmentId && e.UserId == request.UserId,
                 cancellationToken)
-            ?? throw new InvalidOperationException("Enrollment not found.");
+            ?? throw new KeyNotFoundException("Enrollment not found.");
 
         var lesson = await db.Days
+            .Include(d => d.Steps)
             .Include(d => d.QuizQuestions)
-            .FirstOrDefaultAsync(d => d.Id == request.LessonId, cancellationToken)
-            ?? throw new InvalidOperationException("Lesson not found.");
+            .FirstOrDefaultAsync(
+                d => d.Id == request.LessonId && d.Module.CurriculumId == enrollment.CurriculumId,
+                cancellationToken)
+            ?? throw new KeyNotFoundException("Lesson not found.");
+
+        var completedStepIds = await db.StepCompletions
+            .Where(sc => sc.EnrollmentId == request.EnrollmentId && sc.Step.DayId == request.LessonId)
+            .Select(sc => sc.StepId)
+            .ToListAsync(cancellationToken);
+
+        if (!lesson.IsComplete(completedStepIds))
+            throw new InvalidOperationException("Complete all verifiable steps in this lesson before taking the quiz.");
 
         var questions = lesson.QuizQuestions.OrderBy(q => q.Order).ToList();
 
@@ -35,7 +47,12 @@ public sealed class SubmitQuizCommandHandler(IAppDbContext db)
         for (int i = 0; i < questions.Count; i++)
         {
             var q = questions[i];
+            var options = JsonSerializer.Deserialize<List<string>>(q.OptionsJson) ?? [];
             var chosen = request.Answers[i];
+            if (chosen < 0 || chosen >= options.Count)
+                throw new InvalidOperationException(
+                    $"Answer index {chosen} is out of range for question {i + 1}.");
+
             var correct = chosen == q.CorrectIndex;
             if (correct) score++;
 

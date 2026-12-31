@@ -18,7 +18,9 @@ public sealed class GetQuizQueryHandler(IAppDbContext db)
 
         var lesson = await db.Days
             .Include(d => d.QuizQuestions)
-            .FirstOrDefaultAsync(d => d.Id == request.LessonId, cancellationToken)
+            .FirstOrDefaultAsync(
+                d => d.Id == request.LessonId && d.Module.CurriculumId == enrollment.CurriculumId,
+                cancellationToken)
             ?? throw new InvalidOperationException("Lesson not found.");
 
         var progress = await db.DayProgressRecords
@@ -30,11 +32,15 @@ public sealed class GetQuizQueryHandler(IAppDbContext db)
 
         var questions = lesson.QuizQuestions
             .OrderBy(q => q.Order)
-            .Select(q => new QuizQuestionDto(
-                q.Id,
-                q.Question,
-                JsonSerializer.Deserialize<List<string>>(q.OptionsJson)!.AsReadOnly(),
-                q.Order))
+            .Select(q =>
+            {
+                var options = JsonSerializer.Deserialize<List<string>>(q.OptionsJson) ?? [];
+                return new QuizQuestionDto(
+                    q.Id,
+                    q.Question,
+                    options.AsReadOnly(),
+                    q.Order);
+            })
             .ToList();
 
         return new GetQuizResult(

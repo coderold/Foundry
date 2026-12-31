@@ -1,5 +1,4 @@
 using Foundry.Domain.Enums;
-using System.Text.Json;
 
 namespace Foundry.Application.Verification.Strategies;
 
@@ -16,11 +15,11 @@ public sealed class FileExistsStrategy : IVerificationStrategy
         VerificationContext context,
         CancellationToken cancellationToken = default)
     {
-        var config = JsonSerializer.Deserialize<FileExistsConfig>(configJson,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-            ?? throw new InvalidOperationException("Invalid FileExists config.");
+        var config = VerificationStrategyHelpers.TryDeserialize<FileExistsConfig>(configJson);
+        if (config is null || string.IsNullOrWhiteSpace(config.Path))
+            return Task.FromResult(new VerificationResult(false, "Invalid FileExists verification configuration."));
 
-        bool passed = context.FileContents.ContainsKey(config.Path);
+        bool passed = VerificationStrategyHelpers.TryGetFileContent(context.FileContents, config.Path, out _);
 
         var message = passed
             ? $"`{config.Path}` exists."
@@ -29,5 +28,5 @@ public sealed class FileExistsStrategy : IVerificationStrategy
         return Task.FromResult(new VerificationResult(passed, message));
     }
 
-    private sealed record FileExistsConfig(string Path);
+    private sealed record FileExistsConfig(string? Path);
 }

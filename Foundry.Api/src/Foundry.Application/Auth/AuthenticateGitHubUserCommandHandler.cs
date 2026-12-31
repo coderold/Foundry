@@ -30,8 +30,8 @@ public sealed class AuthenticateGitHubUserCommandHandler(IAppDbContext db)
         }
         else
         {
-            // Returning user — sync profile in case they changed their GitHub display name.
-            user.UpdateProfile(request.DisplayName, request.TimeZoneId);
+            // Returning user — sync profile and preserve their configured timezone.
+            user.UpdateProfile(request.DisplayName, user.TimeZoneId, request.GitHubUsername);
         }
 
         await db.SaveChangesAsync(cancellationToken);

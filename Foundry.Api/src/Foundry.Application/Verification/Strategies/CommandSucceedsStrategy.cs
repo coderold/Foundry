@@ -1,6 +1,4 @@
 using Foundry.Domain.Enums;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Foundry.Application.Verification.Strategies;
 
@@ -18,9 +16,9 @@ public sealed class CommandSucceedsStrategy : IVerificationStrategy
         VerificationContext context,
         CancellationToken cancellationToken = default)
     {
-        var config = JsonSerializer.Deserialize<CommandSucceedsConfig>(configJson,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-            ?? throw new InvalidOperationException("Invalid CommandSucceeds config.");
+        var config = VerificationStrategyHelpers.TryDeserialize<CommandSucceedsConfig>(configJson);
+        if (config is null || string.IsNullOrWhiteSpace(config.Command))
+            return Task.FromResult(new VerificationResult(false, "Invalid CommandSucceeds verification configuration."));
 
         if (context.CommandExitCode is null)
             return Task.FromResult(new VerificationResult(false, "No command output was reported."));
@@ -34,5 +32,5 @@ public sealed class CommandSucceedsStrategy : IVerificationStrategy
         return Task.FromResult(new VerificationResult(passed, message));
     }
 
-    private sealed record CommandSucceedsConfig(string Command, string? WorkingDirectory = null);
+    private sealed record CommandSucceedsConfig(string? Command, string? WorkingDirectory = null);
 }

@@ -53,6 +53,7 @@ public static class TaskEndpoints
                 }
             })
         .RequireAuthorization()
+        .RequireRateLimiting("api")
         .WithName("CompleteTask")
         .WithTags("Tasks")
         .WithSummary("Submit a task completion with verification context");

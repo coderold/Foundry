@@ -15,16 +15,18 @@ public sealed class CompleteTaskCommandHandler(
         CompleteTaskCommand request,
         CancellationToken cancellationToken)
     {
-        var step = await db.Steps
-            .Include(s => s.VerificationChecks)
-            .FirstOrDefaultAsync(s => s.Id == request.StepId, cancellationToken)
-            ?? throw new InvalidOperationException($"Step {request.StepId} not found.");
-
         var enrollment = await db.Enrollments
             .FirstOrDefaultAsync(
                 e => e.Id == request.EnrollmentId && e.UserId == request.UserId,
                 cancellationToken)
             ?? throw new InvalidOperationException($"Enrollment {request.EnrollmentId} not found for this user.");
+
+        var step = await db.Steps
+            .Include(s => s.VerificationChecks)
+            .FirstOrDefaultAsync(
+                s => s.Id == request.StepId && s.Day.Module.CurriculumId == enrollment.CurriculumId,
+                cancellationToken)
+            ?? throw new InvalidOperationException($"Step {request.StepId} not found.");
 
         // Idempotency — return success if already completed.
         bool alreadyCompleted = await db.StepCompletions
@@ -96,9 +98,6 @@ public sealed class CompleteTaskCommandHandler(
             db.DayProgressRecords.Add(progress);
         }
 
-        // Advance to next step.
-        progress.AdvanceToStep(step.Order + 1);
-
         // Check if lesson is fully complete (all verifiable steps done).
         var day = await db.Days
             .Include(d => d.Steps)
@@ -106,8 +105,11 @@ public sealed class CompleteTaskCommandHandler(
 
         if (day is not null)
         {
+            var maxStepOrder = day.Steps.Count > 0 ? day.Steps.Max(s => s.Order) : step.Order;
+            progress.AdvanceToStep(Math.Min(step.Order + 1, maxStepOrder));
+
             var allCompleted = await db.StepCompletions
-                .Where(sc => sc.EnrollmentId == request.EnrollmentId)
+                .Where(sc => sc.EnrollmentId == request.EnrollmentId && sc.Step.DayId == step.DayId)
                 .Select(sc => sc.StepId)
                 .ToListAsync(cancellationToken);
 
@@ -121,8 +123,22 @@ public sealed class CompleteTaskCommandHandler(
                     .AnyAsync(q => q.DayId == step.DayId, cancellationToken);
 
                 if (!hasQuiz)
+                {
                     progress.CompleteQuiz();
+
+                    var alreadyInLibrary = await db.LibraryEntries
+                        .AnyAsync(
+                            le => le.UserId == request.UserId && le.DayId == step.DayId,
+                            cancellationToken);
+
+                    if (!alreadyInLibrary)
+                        db.LibraryEntries.Add(LibraryEntry.Create(request.UserId, step.DayId));
+                }
             }
+        }
+        else
+        {
+            progress.AdvanceToStep(step.Order + 1);
         }
 
         await db.SaveChangesAsync(cancellationToken);

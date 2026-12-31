@@ -1,3 +1,4 @@
+using FluentValidation;
 using Foundry.Application.Timeline;
 using MediatR;
 using System.Security.Claims;
@@ -25,6 +26,12 @@ public static class TimelineEndpoints
             {
                 var result = await sender.Send(query, ct);
                 return Results.Ok(result);
+            }
+            catch (ValidationException ex)
+            {
+                return Results.ValidationProblem(
+                    ex.Errors.GroupBy(e => e.PropertyName)
+                        .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray()));
             }
             catch (InvalidOperationException ex)
             {
