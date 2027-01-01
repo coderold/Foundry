@@ -1,21 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <!-- Background -->
-  <rect width="128" height="128" rx="24" fill="#0f1117"/>
-
-  <!-- Anvil body — bottom block -->
-  <rect x="24" y="78" width="80" height="26" rx="6" fill="#4f8ef7"/>
-
-  <!-- Anvil body — top plate -->
-  <rect x="18" y="58" width="92" height="24" rx="5" fill="#6fa8ff"/>
-
-  <!-- Anvil horn — right side -->
-  <path d="M110 70 Q128 70 124 82 L110 82 Z" fill="#4f8ef7"/>
-
-  <!-- Anvil waist cutout -->
-  <rect x="34" y="72" width="22" height="12" rx="3" fill="#0f1117"/>
-
-  <!-- Spark / strike mark -->
-  <line x1="64" y1="44" x2="72" y2="30" stroke="#f7c948" stroke-width="3.5" stroke-linecap="round"/>
-  <line x1="72" y1="30" x2="68" y2="38" stroke="#f7c948" stroke-width="3.5" stroke-linecap="round"/>
-  <line x1="68" y1="38" x2="78" y2="22" stroke="#f7c948" stroke-width="3.5" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="anvil" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="26" fill="url(#bg)" stroke="#6366F1" stroke-width="2" stroke-opacity="0.5"/>
+  <!-- Angle brackets -->
+  <path d="M46 31 L34 41 L46 51" fill="none" stroke="#FB923C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M82 31 L94 41 L82 51" fill="none" stroke="#FB923C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Four-point forge spark -->
+  <path d="M64 25 L69 36 L80 41 L69 46 L64 57 L59 46 L48 41 L59 36 Z" fill="url(#spark)"/>
+  <!-- Faceted anvil -->
+  <path d="M22 64 L48 64 L48 60 L106 60 L96 72 L86 72 L80 86 L92 94 L92 100 L36 100 L36 94 L48 86 L42 74 Q26 74 22 64 Z" fill="url(#anvil)"/>
 </svg>

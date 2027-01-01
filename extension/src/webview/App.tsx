@@ -105,12 +105,22 @@ const c = {
   primary: "var(--vscode-button-background)",
   primaryFg: "var(--vscode-button-foreground)",
   primaryHover: "var(--vscode-button-hoverBackground)",
-  passed: "var(--vscode-testing-iconPassed)",
-  failed: "var(--vscode-testing-iconFailed)",
-  focus: "var(--vscode-focusBorder)",
+  passed: "#10b981",
+  failed: "#f43f5e",
+  focus: "#6366f1",
   link: "var(--vscode-textLink-foreground)",
   listHover: "var(--vscode-list-hoverBackground)",
+  indigo: "#6366f1",
+  indigoSoft: "#818cf8",
+  amber: "#f59e0b",
+  violet: "#a855f7",
+  sky: "#0ea5e9",
 };
+
+const moduleColors = [
+  "#6366f1", "#8b5cf6", "#0ea5e9", "#10b981", "#f59e0b",
+  "#ec4899", "#14b8a6", "#f97316", "#3b82f6", "#a855f7",
+];
 
 // ── Primitive components ──────────────────────────────────────────────────────
 
@@ -164,14 +174,54 @@ function Btn({
 function StreakBar({ streak, onLibrary, showLibraryButton = true }: { streak: StreakDto; onLibrary: () => void; showLibraryButton?: boolean }) {
   const lives = Array.from({ length: 3 }, (_, i) => i < streak.livesRemaining);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "6px 12px", borderBottom: `1px solid ${c.border}`, fontSize: "11px", background: c.surface }}>
-      <span style={{ fontWeight: 700 }}>🔥 {streak.currentStreak}</span>
-      <span style={{ opacity: 0.5 }}>day streak</span>
-      <span style={{ display: "flex", gap: "2px", marginLeft: "auto" }}>
-        {lives.map((alive, i) => <span key={i} style={{ opacity: alive ? 1 : 0.2 }}>❤️</span>)}
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "8px",
+        padding: "7px 12px",
+        borderBottom: `1px solid ${c.border}`,
+        fontSize: "11px",
+        background: `linear-gradient(90deg, color-mix(in srgb, ${c.indigo} 12%, var(--vscode-editor-background)), color-mix(in srgb, ${c.amber} 8%, var(--vscode-editor-background)))`,
+      }}
+    >
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "4px",
+          padding: "2px 7px",
+          borderRadius: "999px",
+          background: `color-mix(in srgb, ${c.amber} 18%, transparent)`,
+          border: `1px solid color-mix(in srgb, ${c.amber} 40%, transparent)`,
+          color: c.amber,
+          fontWeight: 700,
+        }}
+      >
+        🔥 {streak.currentStreak}d
+      </span>
+      <span style={{ color: c.muted, fontSize: "10px" }}>streak</span>
+      <span style={{ display: "flex", gap: "3px", marginLeft: "auto" }}>
+        {lives.map((alive, i) => (
+          <span key={i} style={{ opacity: alive ? 1 : 0.2, filter: alive ? "none" : "grayscale(1)" }}>❤️</span>
+        ))}
       </span>
       {showLibraryButton && (
-        <button onClick={onLibrary} title="Knowledge Library" style={{ background: "none", border: "none", cursor: "pointer", fontSize: "13px", opacity: 0.7 }}>📚</button>
+        <button
+          onClick={onLibrary}
+          title="Knowledge Library"
+          style={{
+            background: `color-mix(in srgb, ${c.indigo} 16%, transparent)`,
+            border: `1px solid color-mix(in srgb, ${c.indigo} 35%, transparent)`,
+            borderRadius: "4px",
+            cursor: "pointer",
+            fontSize: "12px",
+            padding: "2px 6px",
+            color: c.fg,
+          }}
+        >
+          📚
+        </button>
       )}
     </div>
   );
@@ -183,21 +233,34 @@ function ModuleStrip({ timeline, activeModuleIdx, onModuleClick }: {
   onModuleClick: (idx: number) => void;
 }) {
   return (
-    <div style={{ display: "flex", gap: "3px", padding: "6px 12px", borderBottom: `1px solid ${c.border}` }}>
+    <div style={{ display: "flex", gap: "4px", padding: "6px 12px", borderBottom: `1px solid ${c.border}`, background: c.bg }}>
       {timeline.modules.map((mod, idx) => {
         const done = completedLessons(mod);
         const total = mod.days.length;
         const pct = total > 0 ? done / total : 0;
         const isActive = idx === activeModuleIdx;
+        const accent = moduleColors[idx % moduleColors.length];
         return (
           <button
             key={mod.id}
             onClick={() => onModuleClick(idx)}
             title={`M${mod.order}: ${mod.title} (${done}/${total})`}
-            style={{ flex: 1, height: "5px", border: "none", borderRadius: "3px", cursor: "pointer", padding: 0, position: "relative", overflow: "hidden", background: isActive ? c.focus : pct === 1 ? c.passed : c.border, opacity: isActive ? 1 : 0.6 }}
+            style={{
+              flex: 1,
+              height: "6px",
+              border: "none",
+              borderRadius: "999px",
+              cursor: "pointer",
+              padding: 0,
+              position: "relative",
+              overflow: "hidden",
+              background: isActive ? accent : pct === 1 ? c.passed : c.border,
+              opacity: isActive ? 1 : pct === 1 ? 0.85 : 0.55,
+              boxShadow: isActive ? `0 0 6px color-mix(in srgb, ${accent} 60%, transparent)` : "none",
+            }}
           >
             {pct > 0 && pct < 1 && (
-              <span style={{ position: "absolute", left: 0, top: 0, height: "100%", width: `${pct * 100}%`, background: c.passed, opacity: 0.5 }} />
+              <span style={{ position: "absolute", left: 0, top: 0, height: "100%", width: `${pct * 100}%`, background: c.passed, opacity: 0.7 }} />
             )}
           </button>
         );
@@ -219,12 +282,42 @@ function LoadingScreen({ label = "Loading..." }: { label?: string }) {
 
 function SignedOutScreen() {
   return (
-    <div style={{ padding: "24px 16px" }}>
-      <div style={{ fontSize: "15px", fontWeight: 700, marginBottom: "6px" }}>.NET Foundry</div>
-      <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.6, marginBottom: "16px" }}>
-        Learn full-stack .NET by building a real project — one step at a time.
+    <div style={{ padding: "20px 16px" }}>
+      <div
+        style={{
+          padding: "16px",
+          borderRadius: "8px",
+          border: `1px solid color-mix(in srgb, ${c.indigo} 35%, ${c.border})`,
+          background: `linear-gradient(145deg, color-mix(in srgb, ${c.indigo} 14%, var(--vscode-editor-background)), color-mix(in srgb, ${c.amber} 7%, var(--vscode-editor-background)))`,
+          marginBottom: "14px",
+        }}
+      >
+        <div
+          style={{
+            display: "inline-block",
+            fontSize: "10px",
+            fontWeight: 700,
+            color: c.amber,
+            background: `color-mix(in srgb, ${c.amber} 16%, transparent)`,
+            border: `1px solid color-mix(in srgb, ${c.amber} 35%, transparent)`,
+            borderRadius: "999px",
+            padding: "2px 8px",
+            marginBottom: "8px",
+          }}
+        >
+          ⚡ Hands-on .NET
+        </div>
+        <div style={{ fontSize: "16px", fontWeight: 700, marginBottom: "6px" }}>.NET Foundry</div>
+        <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.6, marginBottom: "14px" }}>
+          Learn full-stack .NET by building a real project — one verified step at a time.
+        </div>
+        <Btn
+          onClick={() => vscode.postMessage({ command: "signIn" })}
+          style={{ background: c.indigo, color: "#ffffff", fontWeight: 600 }}
+        >
+          Sign in with GitHub
+        </Btn>
       </div>
-      <Btn onClick={() => vscode.postMessage({ command: "signIn" })}>Sign in with GitHub</Btn>
     </div>
   );
 }
@@ -265,9 +358,24 @@ function EnrollScreen({ username, streak }: { username: string; streak: StreakDt
           <div style={{ fontSize: "11px", color: c.muted }}>@{username}</div>
           <Btn variant="ghost" onClick={() => vscode.postMessage({ command: "signOut" })}>Sign out</Btn>
         </div>
-        <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "6px" }}>Evently</div>
-        <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.6, marginBottom: "16px" }}>
-          Build a real event booking platform. 10 modules from C# basics to a deployed API with a React frontend.
+        <div
+          style={{
+            padding: "14px",
+            borderRadius: "8px",
+            border: `1px solid color-mix(in srgb, ${c.indigo} 35%, ${c.border})`,
+            background: `linear-gradient(145deg, color-mix(in srgb, ${c.indigo} 12%, var(--vscode-editor-background)), color-mix(in srgb, ${c.violet} 8%, var(--vscode-editor-background)))`,
+            marginBottom: "14px",
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "6px" }}>Evently</div>
+          <div style={{ fontSize: "12px", color: c.muted, lineHeight: 1.6, marginBottom: "10px" }}>
+            Build a real event booking platform. 10 modules from C# basics to a deployed API with a React frontend.
+          </div>
+          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "10px", padding: "2px 7px", borderRadius: "999px", background: `color-mix(in srgb, ${c.indigo} 18%, transparent)`, color: c.indigoSoft }}>10 Modules</span>
+            <span style={{ fontSize: "10px", padding: "2px 7px", borderRadius: "999px", background: `color-mix(in srgb, ${c.passed} 18%, transparent)`, color: c.passed }}>Real Git Commits</span>
+            <span style={{ fontSize: "10px", padding: "2px 7px", borderRadius: "999px", background: `color-mix(in srgb, ${c.amber} 18%, transparent)`, color: c.amber }}>Instant Checks</span>
+          </div>
         </div>
         {error && (
           <div style={{ marginBottom: "12px", padding: "8px 10px", borderRadius: "4px", border: `1px solid ${c.failed}`, color: c.failed, fontSize: "11px" }}>
@@ -328,13 +436,13 @@ function ModuleListScreen({ username, streak, timeline, onSelectLesson, onLibrar
               onClick={() => setExpanded(isExp ? -1 : mi)}
               style={{ width: "100%", display: "flex", alignItems: "center", gap: "8px", padding: "9px 12px", background: "none", border: "none", cursor: "pointer", color: c.fg, textAlign: "left" }}
             >
-              <span style={{ width: "20px", height: "20px", borderRadius: "50%", background: pct === 1 ? c.passed : c.border, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "9px", fontWeight: 700, flexShrink: 0, color: pct === 1 ? "#fff" : c.fg }}>
+              <span style={{ width: "22px", height: "22px", borderRadius: "50%", background: pct === 1 ? c.passed : `color-mix(in srgb, ${moduleColors[mi % moduleColors.length]} 22%, var(--vscode-editor-background))`, border: `1px solid ${pct === 1 ? c.passed : moduleColors[mi % moduleColors.length]}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "10px", fontWeight: 700, flexShrink: 0, color: pct === 1 ? "#ffffff" : moduleColors[mi % moduleColors.length] }}>
                 {pct === 1 ? "✓" : mod.order}
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "12px", fontWeight: 600, marginBottom: "2px" }}>{mod.title}</div>
-                <div style={{ height: "3px", background: c.border, borderRadius: "2px", overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${pct * 100}%`, background: c.passed, borderRadius: "2px" }} />
+                <div style={{ fontSize: "12px", fontWeight: 600, marginBottom: "3px" }}>{mod.title}</div>
+                <div style={{ height: "4px", background: c.border, borderRadius: "999px", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${pct * 100}%`, background: pct === 1 ? c.passed : moduleColors[mi % moduleColors.length], borderRadius: "999px", transition: "width 0.3s ease" }} />
                 </div>
               </div>
               <span style={{ fontSize: "10px", color: c.muted }}>{done}/{total}</span>
@@ -489,31 +597,41 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
 
       {/* Breadcrumb */}
       <div style={{ display: "flex", alignItems: "center", gap: "5px", padding: "6px 12px", borderBottom: `1px solid ${c.border}`, fontSize: "11px", color: c.muted }}>
-        <button onClick={onModules} style={{ background: "none", border: "none", cursor: "pointer", color: c.link, fontSize: "11px", padding: 0 }}>Modules</button>
+        <button onClick={onModules} style={{ background: "none", border: "none", cursor: "pointer", color: c.indigoSoft, fontWeight: 600, fontSize: "11px", padding: 0 }}>Modules</button>
         <span>/</span>
-        <span>M{mod.order}</span>
+        <span style={{ padding: "1px 6px", borderRadius: "4px", fontSize: "10px", fontWeight: 700, background: `color-mix(in srgb, ${moduleColors[moduleIdx % moduleColors.length]} 18%, transparent)`, color: moduleColors[moduleIdx % moduleColors.length] }}>M{mod.order}</span>
         <span>/</span>
-        <span style={{ color: c.fg, fontWeight: 600 }}>{lesson.title}</span>
+        <span style={{ color: c.fg, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{lesson.title}</span>
       </div>
 
       {/* Step progress bar */}
       <div style={{ padding: "8px 12px 0", display: "flex", alignItems: "center", gap: "8px" }}>
-        <div style={{ flex: 1, height: "3px", background: c.border, borderRadius: "2px", overflow: "hidden" }}>
-          <div style={{ height: "100%", width: `${totalSteps > 0 ? (doneSteps / totalSteps) * 100 : 0}%`, background: c.passed, borderRadius: "2px", transition: "width 0.4s ease" }} />
+        <div style={{ flex: 1, height: "4px", background: c.border, borderRadius: "999px", overflow: "hidden" }}>
+          <div style={{ height: "100%", width: `${totalSteps > 0 ? (doneSteps / totalSteps) * 100 : 0}%`, background: `linear-gradient(90deg, ${c.indigo}, ${c.passed})`, borderRadius: "999px", transition: "width 0.4s ease" }} />
         </div>
-        <span style={{ fontSize: "10px", color: c.muted, whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: "10px", color: c.muted, whiteSpace: "nowrap", fontWeight: 600 }}>
           {stepIdx + 1}/{totalSteps}
         </span>
       </div>
 
       {/* Step dots */}
-      <div style={{ display: "flex", gap: "4px", padding: "6px 12px 8px", borderBottom: `1px solid ${c.border}` }}>
+      <div style={{ display: "flex", gap: "5px", padding: "6px 12px 8px", borderBottom: `1px solid ${c.border}` }}>
         {lesson.steps.map((s, i) => (
           <button
             key={s.id}
             onClick={() => vscode.postMessage({ command: "navigateStep", moduleIdx, lessonIdx, stepIdx: i })}
             title={s.title}
-            style={{ width: "8px", height: "8px", borderRadius: "50%", border: "none", cursor: "pointer", padding: 0, background: s.isComplete ? c.passed : i === stepIdx ? c.focus : c.border, flexShrink: 0 }}
+            style={{
+              width: i === stepIdx ? "16px" : "8px",
+              height: "8px",
+              borderRadius: "999px",
+              border: "none",
+              cursor: "pointer",
+              padding: 0,
+              transition: "width 0.2s ease",
+              background: s.isComplete ? c.passed : i === stepIdx ? c.indigo : c.border,
+              flexShrink: 0,
+            }}
           />
         ))}
       </div>
@@ -521,21 +639,21 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
       {/* Scrollable content */}
       <div ref={bodyRef} style={{ flex: 1, overflowY: "auto", padding: "12px 14px 24px" }}>
         {/* Step title */}
-        <div style={{ fontWeight: 700, fontSize: "13px", marginBottom: "10px" }}>{step.title}</div>
+        <div style={{ fontWeight: 700, fontSize: "13.5px", marginBottom: "10px", color: c.fg }}>{step.title}</div>
 
         {/* Body markdown */}
         <div className="step-body" dangerouslySetInnerHTML={md(step.body)} />
 
         {/* Tip */}
         {step.tip && (
-          <div style={{ margin: "10px 0", padding: "8px 10px", background: c.surface, border: `1px solid ${c.border}`, borderLeft: `3px solid ${c.link}`, borderRadius: "4px", fontSize: "11px", color: c.muted }}>
+          <div style={{ margin: "10px 0", padding: "8px 10px", background: `color-mix(in srgb, ${c.amber} 10%, var(--vscode-editor-background))`, border: `1px solid color-mix(in srgb, ${c.amber} 30%, ${c.border})`, borderLeft: `3px solid ${c.amber}`, borderRadius: "5px", fontSize: "11px", color: c.fg, lineHeight: 1.5 }}>
             💡 {step.tip}
           </div>
         )}
 
         {/* Check result */}
         {checkResult && (
-          <div style={{ margin: "10px 0", padding: "10px 12px", borderRadius: "5px", fontSize: "12px", lineHeight: 1.5, border: `1px solid ${checkResult.passed ? c.passed : c.failed}`, background: checkResult.passed ? "color-mix(in srgb, var(--vscode-testing-iconPassed) 10%, transparent)" : "color-mix(in srgb, var(--vscode-testing-iconFailed) 10%, transparent)" }}>
+          <div style={{ margin: "10px 0", padding: "10px 12px", borderRadius: "6px", fontSize: "12px", lineHeight: 1.5, border: `1px solid ${checkResult.passed ? c.passed : c.failed}`, background: checkResult.passed ? `color-mix(in srgb, ${c.passed} 12%, transparent)` : `color-mix(in srgb, ${c.failed} 12%, transparent)` }}>
             {checkResult.passed ? (
               <>
                 <div style={{ color: c.passed, fontWeight: 600, marginBottom: "4px" }}>✓ All checks passed!</div>

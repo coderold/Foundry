@@ -362,16 +362,16 @@ export class FoundryPanel {
   button { font-family: inherit; }
   a { color: var(--vscode-textLink-foreground); }
 
-  .step-body h1 { font-size: 14px; font-weight: 700; margin: 14px 0 8px; }
-  .step-body h2 { font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
-  .step-body h3 { font-size: 12px; font-weight: 600; margin: 10px 0 4px; }
+  .step-body h1 { font-size: 14px; font-weight: 700; margin: 14px 0 8px; color: var(--vscode-foreground); }
+  .step-body h2 { font-size: 13px; font-weight: 600; margin: 12px 0 6px; color: #818cf8; }
+  .step-body h3 { font-size: 12px; font-weight: 600; margin: 10px 0 4px; color: #fbbf24; }
   .step-body p { font-size: 12px; line-height: 1.65; margin-bottom: 8px; }
   .step-body ul, .step-body ol { padding-left: 16px; margin-bottom: 8px; font-size: 12px; }
   .step-body li { margin-bottom: 3px; line-height: 1.6; }
-  .step-body code { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; background: var(--vscode-editor-background); border: 1px solid var(--vscode-panel-border); border-radius: 3px; padding: 1px 4px; }
-  .step-body pre { background: var(--vscode-editor-background); border: 1px solid var(--vscode-panel-border); border-radius: 5px; padding: 10px 12px; overflow-x: auto; margin-bottom: 10px; font-size: 11px; font-family: var(--vscode-editor-font-family, monospace); line-height: 1.65; }
-  .step-body pre code { background: none; border: none; padding: 0; font-size: inherit; }
-  .step-body blockquote { border-left: 3px solid var(--vscode-focusBorder); padding: 4px 0 4px 10px; margin: 8px 0; color: var(--vscode-descriptionForeground); font-size: 12px; }
+  .step-body code { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; background: color-mix(in srgb, #6366f1 14%, var(--vscode-editor-background)); color: #a5b4fc; border: 1px solid color-mix(in srgb, #6366f1 30%, var(--vscode-panel-border)); border-radius: 4px; padding: 1px 5px; }
+  .step-body pre { background: var(--vscode-editor-background); border: 1px solid color-mix(in srgb, #6366f1 25%, var(--vscode-panel-border)); border-left: 3px solid #6366f1; border-radius: 6px; padding: 10px 12px; overflow-x: auto; margin-bottom: 10px; font-size: 11px; font-family: var(--vscode-editor-font-family, monospace); line-height: 1.65; }
+  .step-body pre code { background: none; border: none; padding: 0; font-size: inherit; color: var(--vscode-foreground); }
+  .step-body blockquote { border-left: 3px solid #f59e0b; background: color-mix(in srgb, #f59e0b 8%, transparent); border-radius: 0 4px 4px 0; padding: 6px 10px; margin: 8px 0; color: var(--vscode-foreground); font-size: 12px; }
   .step-body table { border-collapse: collapse; width: 100%; margin-bottom: 10px; font-size: 11px; }
   .step-body th, .step-body td { border: 1px solid var(--vscode-panel-border); padding: 5px 8px; text-align: left; }
   .step-body th { background: var(--vscode-editor-background); font-weight: 600; }
