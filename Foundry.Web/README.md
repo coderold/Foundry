@@ -1,26 +1,27 @@
 # Foundry.Web
 
-Static showcase website for **.NET Foundry** — download/install tutorial, 10-module curriculum overview, screenshot showcase slots, and FAQ.
+Showcase website for **.NET Foundry** built with **React 19 + TypeScript + Vite**.
 
-## Preview locally
-
-Open `Foundry.Web/index.html` directly in a browser, or run a local static server:
+## Commands
 
 ```bash
-python3 -m http.server 8000 --directory Foundry.Web
+cd Foundry.Web
+npm install
+npm run dev       # Local dev server
+npm run typecheck # TypeScript check
+npm run build     # Production build -> dist/
+npm run preview   # Preview production build
 ```
-
-Then visit `http://localhost:8000`.
 
 ## Adding Screenshots
 
-Drop your VS Code captures into `Foundry.Web/assets/`:
+Drop your VS Code captures into `Foundry.Web/public/`:
 - `shot-step.png`
 - `shot-modules.png`
 - `shot-quiz.png`
 
-And replace the `.shot-slot` placeholders in `index.html` with `<img>` tags.
+And replace the `.shot-slot` placeholders in `src/App.tsx` with `<img src="/shot-step.png" alt="..." />`.
 
 ## Deploying
 
-This folder has no build step and can be deployed directly to **GitHub Pages**, **Cloudflare Pages**, **Vercel**, **Netlify**, or **Azure Static Web Apps** (set output directory to `Foundry.Web`).
+Set the build command to `npm run build` and output directory to `dist` (root directory: `Foundry.Web`) on **Vercel**, **Cloudflare Pages**, **Netlify**, **GitHub Pages**, or **Azure Static Web Apps**.
