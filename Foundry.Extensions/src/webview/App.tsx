@@ -47,12 +47,13 @@ type Screen =
   | { name: "loading" }
   | { name: "load_error"; message: string }
   | { name: "signed_out" }
-  | { name: "enroll"; username: string; streak: StreakDto }
-  | { name: "modules"; username: string; streak: StreakDto; timeline: TimelineResult }
-  | { name: "step"; username: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number; stepIdx: number }
-  | { name: "quiz"; username: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number }
-  | { name: "quiz_result"; username: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number; result: SubmitQuizResult }
-  | { name: "library"; username: string; streak: StreakDto; timeline: TimelineResult; library: LibraryResult };
+  | { name: "enroll"; username: string; displayName: string; streak: StreakDto }
+  | { name: "modules"; username: string; displayName: string; streak: StreakDto; timeline: TimelineResult }
+  | { name: "profile"; username: string; displayName: string; streak: StreakDto; timeline: TimelineResult }
+  | { name: "step"; username: string; displayName: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number; stepIdx: number }
+  | { name: "quiz"; username: string; displayName: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number }
+  | { name: "quiz_result"; username: string; displayName: string; streak: StreakDto; timeline: TimelineResult; moduleIdx: number; lessonIdx: number; result: SubmitQuizResult }
+  | { name: "library"; username: string; displayName: string; streak: StreakDto; timeline: TimelineResult; library: LibraryResult };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -174,7 +175,13 @@ function Btn({
   return <button style={{ ...base, background: "none", color: c.muted }} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 
-function StreakBar({ streak, onLibrary, showLibraryButton = true }: { streak: StreakDto; onLibrary: () => void; showLibraryButton?: boolean }) {
+function StreakBar({ streak, onLibrary, onProfile, showLibraryButton = true, showProfileButton = true }: {
+  streak: StreakDto;
+  onLibrary: () => void;
+  onProfile?: () => void;
+  showLibraryButton?: boolean;
+  showProfileButton?: boolean;
+}) {
   const lives = Array.from({ length: 3 }, (_, i) => i < streak.livesRemaining);
   return (
     <div
@@ -224,6 +231,23 @@ function StreakBar({ streak, onLibrary, showLibraryButton = true }: { streak: St
           }}
         >
           📚
+        </button>
+      )}
+      {showProfileButton && onProfile && (
+        <button
+          onClick={onProfile}
+          title="Profile"
+          style={{
+            background: `color-mix(in srgb, ${c.violet} 16%, transparent)`,
+            border: `1px solid color-mix(in srgb, ${c.violet} 35%, transparent)`,
+            borderRadius: "4px",
+            cursor: "pointer",
+            fontSize: "12px",
+            padding: "2px 6px",
+            color: c.fg,
+          }}
+        >
+          👤
         </button>
       )}
     </div>
@@ -407,24 +431,191 @@ function EnrollScreen({ username, streak }: { username: string; streak: StreakDt
   );
 }
 
-function ModuleListScreen({ username, streak, timeline, onSelectLesson, onLibrary }: {
+function ProfileScreen({ username, displayName, streak, timeline, onBack, onLibrary }: {
+  username: string;
+  displayName: string;
+  streak: StreakDto;
+  timeline: TimelineResult;
+  onBack: () => void;
+  onLibrary: () => void;
+}) {
+  const totalLessons = timeline.modules.reduce((sum, m) => sum + m.days.length, 0);
+  const doneLessons = timeline.modules.reduce((sum, m) => sum + completedLessons(m), 0);
+  const pct = totalLessons > 0 ? Math.round((doneLessons / totalLessons) * 100) : 0;
+  const initials = (displayName || username || "U")
+    .split(/\s+/)
+    .map(p => p[0]?.toUpperCase() ?? "")
+    .join("")
+    .slice(0, 2);
+
+  return (
+    <div>
+      <StreakBar streak={streak} onLibrary={onLibrary} showProfileButton={false} />
+      <div style={{ padding: "12px 14px 24px" }}>
+        <button
+          onClick={onBack}
+          style={{ background: "none", border: "none", cursor: "pointer", color: c.indigoSoft, fontSize: "11px", fontWeight: 600, padding: 0, marginBottom: "12px", display: "block" }}
+        >
+          ← Back to home
+        </button>
+
+        {/* Identity card */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "12px",
+            padding: "14px",
+            borderRadius: "8px",
+            border: `1px solid color-mix(in srgb, ${c.indigo} 35%, ${c.border})`,
+            background: `linear-gradient(135deg, color-mix(in srgb, ${c.indigo} 14%, var(--vscode-editor-background)), color-mix(in srgb, ${c.amber} 7%, var(--vscode-editor-background)))`,
+            marginBottom: "12px",
+          }}
+        >
+          <div
+            style={{
+              width: "42px",
+              height: "42px",
+              borderRadius: "50%",
+              background: `linear-gradient(135deg, ${c.indigo}, ${c.amber})`,
+              color: "#ffffff",
+              fontWeight: 700,
+              fontSize: "15px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            {initials}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {displayName || username}
+            </div>
+            <div style={{ fontSize: "11px", color: c.muted }}>@{username}</div>
+          </div>
+        </div>
+
+        {/* Stats 2x2 grid */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "12px" }}>
+          {[
+            { label: "Current streak", value: `🔥 ${streak.currentStreak}d`, color: c.amber },
+            { label: "Longest streak", value: `🏆 ${streak.longestStreak}d`, color: c.violet },
+            { label: "Lives left", value: `❤️ ${streak.livesRemaining}/3`, color: c.failed },
+            { label: "Lessons done", value: `${doneLessons}/${totalLessons}`, color: c.passed },
+          ].map(stat => (
+            <div
+              key={stat.label}
+              style={{
+                padding: "10px",
+                borderRadius: "6px",
+                background: c.surface,
+                border: `1px solid color-mix(in srgb, ${stat.color} 30%, ${c.border})`,
+              }}
+            >
+              <div style={{ fontSize: "15px", fontWeight: 700, color: stat.color, marginBottom: "2px" }}>
+                {stat.value}
+              </div>
+              <div style={{ fontSize: "10px", color: c.muted }}>{stat.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Course progress */}
+        <div
+          style={{
+            padding: "12px",
+            borderRadius: "6px",
+            background: c.surface,
+            border: `1px solid ${c.border}`,
+            marginBottom: "14px",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", marginBottom: "6px" }}>
+            <span style={{ fontWeight: 600 }}>{timeline.curriculumTitle}</span>
+            <span style={{ color: c.passed, fontWeight: 700 }}>{pct}%</span>
+          </div>
+          <div style={{ height: "6px", background: c.border, borderRadius: "999px", overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${pct}%`, background: `linear-gradient(90deg, ${c.indigo}, ${c.passed})`, borderRadius: "999px", transition: "width 0.4s ease" }} />
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <Btn variant="secondary" onClick={onLibrary} style={{ width: "100%" }}>
+            📚 Open Knowledge Library
+          </Btn>
+          <Btn variant="secondary" onClick={() => vscode.postMessage({ command: "refresh" })} style={{ width: "100%" }}>
+            ↻ Refresh progress
+          </Btn>
+          <Btn
+            variant="ghost"
+            onClick={() => vscode.postMessage({ command: "signOut" })}
+            style={{ width: "100%", color: c.failed, border: `1px solid color-mix(in srgb, ${c.failed} 30%, transparent)` }}
+          >
+            Sign out
+          </Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ModuleListScreen({ username, streak, timeline, onSelectLesson, onLibrary, onProfile }: {
   username: string;
   streak: StreakDto;
   timeline: TimelineResult;
   onSelectLesson: (mi: number, li: number, si: number) => void;
   onLibrary: () => void;
+  onProfile: () => void;
 }) {
   const [expanded, setExpanded] = useState<number>(() => {
     const [mi] = findActiveStep(timeline);
     return mi;
   });
 
+  const [activeMi, activeLi, activeSi] = findActiveStep(timeline);
+  const activeMod = timeline.modules[activeMi];
+  const activeLesson = activeMod?.days[activeLi];
+  const totalLessons = timeline.modules.reduce((sum, m) => sum + m.days.length, 0);
+  const doneLessons = timeline.modules.reduce((sum, m) => sum + completedLessons(m), 0);
+  const overallPct = totalLessons > 0 ? Math.round((doneLessons / totalLessons) * 100) : 0;
+
   return (
     <div>
-      <StreakBar streak={streak} onLibrary={onLibrary} />
-      <div style={{ padding: "10px 12px 4px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ fontSize: "13px", fontWeight: 700 }}>{timeline.curriculumTitle}</div>
-        <Btn variant="ghost" onClick={() => vscode.postMessage({ command: "signOut" })}>Sign out</Btn>
+      <StreakBar streak={streak} onLibrary={onLibrary} onProfile={onProfile} />
+      <div style={{ padding: "12px 12px 6px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+          <div style={{ fontSize: "13px", fontWeight: 700 }}>{timeline.curriculumTitle}</div>
+          <span style={{ fontSize: "10px", fontWeight: 700, color: c.passed }}>{overallPct}%</span>
+        </div>
+
+        {/* Continue card */}
+        {activeMod && activeLesson && (
+          <div
+            style={{
+              padding: "10px 12px",
+              borderRadius: "8px",
+              border: `1px solid color-mix(in srgb, ${c.indigo} 38%, ${c.border})`,
+              background: `linear-gradient(135deg, color-mix(in srgb, ${c.indigo} 14%, var(--vscode-editor-background)), color-mix(in srgb, ${c.passed} 8%, var(--vscode-editor-background)))`,
+              marginBottom: "6px",
+            }}
+          >
+            <div style={{ fontSize: "10px", color: c.muted, marginBottom: "2px" }}>
+              Module {activeMod.order} · {activeMod.title}
+            </div>
+            <div style={{ fontSize: "12px", fontWeight: 600, marginBottom: "8px" }}>
+              {activeLesson.title}
+            </div>
+            <Btn
+              onClick={() => onSelectLesson(activeMi, activeLi, activeSi)}
+              style={{ width: "100%", background: c.indigo, color: "#ffffff", fontWeight: 600 }}
+            >
+              {doneLessons === totalLessons && totalLessons > 0 ? "Review course →" : "Continue learning →"}
+            </Btn>
+          </div>
+        )}
       </div>
 
       {timeline.modules.map((mod, mi) => {
@@ -495,6 +686,7 @@ type StepScreenProps = {
   onModules: () => void;
   onModuleClick: (mi: number) => void;
   onLibrary: () => void;
+  onProfile: () => void;
   onQuiz: () => void;
   onNextLesson: () => void;
 };
@@ -516,7 +708,7 @@ function StepScreen(props: StepScreenProps) {
   return <StepScreenBody {...props} mod={mod} lesson={lesson} step={step} />;
 }
 
-function StepScreenBody({ streak, timeline, moduleIdx, lessonIdx, stepIdx, onModules, onModuleClick, onLibrary, onQuiz, onNextLesson, mod, lesson, step }: StepScreenProps & {
+function StepScreenBody({ streak, timeline, moduleIdx, lessonIdx, stepIdx, onModules, onModuleClick, onLibrary, onProfile, onQuiz, onNextLesson, mod, lesson, step }: StepScreenProps & {
   mod: ModuleDto;
   lesson: LessonDto;
   step: StepDto;
@@ -605,7 +797,7 @@ function StepScreenBody({ streak, timeline, moduleIdx, lessonIdx, stepIdx, onMod
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
-      <StreakBar streak={streak} onLibrary={onLibrary} />
+      <StreakBar streak={streak} onLibrary={onLibrary} onProfile={onProfile} />
       <ModuleStrip timeline={timeline} activeModuleIdx={moduleIdx} onModuleClick={onModuleClick} />
 
       {/* Breadcrumb */}
@@ -1020,22 +1212,22 @@ export function App() {
           setScreen({ name: "load_error", message: msg.message || "Unknown error." });
           break;
         case "enroll":
-          setScreen({ name: "enroll", username: msg.username, streak: msg.streak });
+          setScreen({ name: "enroll", username: msg.username, displayName: msg.displayName || msg.username, streak: msg.streak });
           break;
         case "timeline": {
           setScreen(prev => {
-            if (prev.name === "step" || prev.name === "modules" || prev.name === "quiz" || prev.name === "quiz_result") {
-              if (prev.name === "modules") {
-                return { ...prev, username: msg.username, streak: msg.streak, timeline: msg.timeline };
-              }
+            const displayName = msg.displayName || msg.username;
+            if (prev.name === "modules" || prev.name === "profile") {
+              return { ...prev, username: msg.username, displayName, streak: msg.streak, timeline: msg.timeline };
+            }
+            if (prev.name === "step" || prev.name === "quiz" || prev.name === "quiz_result") {
               const mod = msg.timeline.modules[prev.moduleIdx];
               const lesson = mod?.days[prev.lessonIdx];
               if (mod && lesson) {
-                return { ...prev, username: msg.username, streak: msg.streak, timeline: msg.timeline };
+                return { ...prev, username: msg.username, displayName, streak: msg.streak, timeline: msg.timeline };
               }
             }
-            const [mi, li, si] = findActiveStep(msg.timeline);
-            return { name: "step", username: msg.username, streak: msg.streak, timeline: msg.timeline, moduleIdx: mi, lessonIdx: li, stepIdx: si };
+            return { name: "modules", username: msg.username, displayName, streak: msg.streak, timeline: msg.timeline };
           });
           break;
         }
@@ -1106,7 +1298,7 @@ export function App() {
   if (screen.name === "signed_out") return <SignedOutScreen />;
   if (screen.name === "enroll") return <EnrollScreen username={screen.username} streak={screen.streak} />;
 
-  const { username, streak, timeline } = screen as Extract<Screen, { timeline: TimelineResult }>;
+  const { username, displayName, streak, timeline } = screen as Extract<Screen, { timeline: TimelineResult }>;
 
   function openLibrary() {
     setLibrary(null);
@@ -1115,8 +1307,12 @@ export function App() {
     setShowLibrary(true);
   }
 
+  function openProfile() {
+    setScreen({ name: "profile", username, displayName, streak, timeline });
+  }
+
   function goModules() {
-    setScreen({ name: "modules", username, streak, timeline });
+    setScreen({ name: "modules", username, displayName, streak, timeline });
   }
 
   function advanceFromLesson(moduleIdx: number, lessonIdx: number) {
@@ -1138,15 +1334,29 @@ export function App() {
       setScreen({
         name: "step",
         username,
+        displayName,
         streak,
         timeline: updatedTimeline,
         moduleIdx: nextMi,
         lessonIdx: nextLi,
-        stepIdx: Math.min(nextSi, nextLesson.steps.length - 1),
+        stepIdx: Math.min(nextSi, Math.max(0, nextLesson.steps.length - 1)),
       });
     } else {
-      setScreen({ name: "modules", username, streak, timeline: updatedTimeline });
+      setScreen({ name: "modules", username, displayName, streak, timeline: updatedTimeline });
     }
+  }
+
+  if (screen.name === "profile") {
+    return (
+      <ProfileScreen
+        username={username}
+        displayName={displayName}
+        streak={streak}
+        timeline={timeline}
+        onBack={goModules}
+        onLibrary={openLibrary}
+      />
+    );
   }
 
   if (screen.name === "modules") {
@@ -1157,6 +1367,7 @@ export function App() {
         timeline={timeline}
         onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })}
         onLibrary={openLibrary}
+        onProfile={openProfile}
       />
     );
   }
@@ -1182,6 +1393,7 @@ export function App() {
           setScreen({ ...screen, moduleIdx: mi, lessonIdx: safeLi, stepIdx: Math.min(si, Math.max(0, lesson.steps.length - 1)) });
         }}
         onLibrary={openLibrary}
+        onProfile={openProfile}
         onQuiz={() => setScreen({ ...screen, name: "quiz" })}
         onNextLesson={() => advanceFromLesson(moduleIdx, lessonIdx)}
       />
@@ -1192,7 +1404,7 @@ export function App() {
     const { moduleIdx, lessonIdx } = screen;
     const lesson = timeline.modules[moduleIdx]?.days[lessonIdx];
     if (!lesson) {
-      return <ModuleListScreen username={username} streak={streak} timeline={timeline} onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })} onLibrary={openLibrary} />;
+      return <ModuleListScreen username={username} streak={streak} timeline={timeline} onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })} onLibrary={openLibrary} onProfile={openProfile} />;
     }
     const hasNextLesson = findNextLesson(timeline, moduleIdx, lessonIdx) !== null;
     return (
@@ -1211,7 +1423,7 @@ export function App() {
     const { moduleIdx, lessonIdx, result } = screen;
     const lesson = timeline.modules[moduleIdx]?.days[lessonIdx];
     if (!lesson) {
-      return <ModuleListScreen username={username} streak={streak} timeline={timeline} onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })} onLibrary={openLibrary} />;
+      return <ModuleListScreen username={username} streak={streak} timeline={timeline} onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })} onLibrary={openLibrary} onProfile={openProfile} />;
     }
     return (
       <QuizResultScreen

@@ -91,7 +91,7 @@ export class FoundryPanel {
           if (version !== this.refreshVersion) return;
           this.timeline = timeline;
           this.enrollmentId = timeline.enrollmentId;
-          this.post({ type: "timeline", username: user.username, streak, timeline });
+          this.post({ type: "timeline", username: user.username, displayName: user.displayName, streak, timeline });
           return;
         } catch (err: unknown) {
           if (version !== this.refreshVersion) return;
@@ -109,7 +109,7 @@ export class FoundryPanel {
         }
       }
 
-      this.post({ type: "enroll", username: user.username, streak });
+      this.post({ type: "enroll", username: user.username, displayName: user.displayName, streak });
     } catch (err: unknown) {
       if (version !== this.refreshVersion) return;
       if (err instanceof ApiError && err.status === 401) {
