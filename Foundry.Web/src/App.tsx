@@ -17,10 +17,12 @@ import {
   Image as ImageIcon,
   Layers,
   Layout,
+  Menu,
   ShieldCheck,
   Terminal,
   Workflow,
   Wrench,
+  X,
   Zap,
 } from "lucide-react";
 
@@ -152,6 +154,7 @@ function FaqAccordion() {
 }
 
 export function App() {
+  const [menuOpen, setMenuOpen] = useState(false);
   const vsixCmd = "code --install-extension dotnet-foundry-0.3.2.vsix";
   const commitCmd = 'git commit -m "feat(domain): add Event entity"';
 
@@ -159,7 +162,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <header className="nav">
         <div className="container nav-inner">
-          <a className="brand" href="#top">
+          <a className="brand" href="#top" onClick={() => setMenuOpen(false)}>
             <img src="/logo.png" alt=".NET Foundry logo" width={32} height={32} />
             <span>.NET Foundry</span>
           </a>
@@ -178,7 +181,47 @@ export function App() {
               GitHub <ExternalLink size={13} />
             </a>
           </nav>
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
+
+        <AnimatePresence initial={false}>
+          {menuOpen && (
+            <motion.nav
+              className="nav-mobile"
+              aria-label="Mobile"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeInOut" }}
+              style={{ overflow: "hidden" }}
+            >
+              <div className="container nav-mobile-inner">
+                <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
+                <a href="#curriculum" onClick={() => setMenuOpen(false)}>Curriculum</a>
+                <a href="#install" onClick={() => setMenuOpen(false)}>Install</a>
+                <a href="#screenshots" onClick={() => setMenuOpen(false)}>Screenshots</a>
+                <a href="#faq" onClick={() => setMenuOpen(false)}>FAQ</a>
+                <a
+                  className="nav-gh"
+                  href="https://github.com/coderold/Foundry"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  GitHub <ExternalLink size={13} />
+                </a>
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
       </header>
 
       <main id="top">

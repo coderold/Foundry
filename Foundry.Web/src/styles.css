@@ -100,6 +100,52 @@ code {
   border-radius: 8px;
   background: var(--surface);
 }
+.nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--fg);
+  cursor: pointer;
+}
+.nav-mobile {
+  display: none;
+  border-top: 1px solid var(--border);
+  background: rgba(11, 14, 23, 0.96);
+}
+.nav-mobile-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0 16px;
+}
+.nav-mobile-inner a {
+  color: var(--muted);
+  padding: 10px 4px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  border-bottom: 1px solid rgba(37, 45, 71, 0.5);
+}
+.nav-mobile-inner a:hover {
+  color: var(--fg);
+  text-decoration: none;
+}
+.nav-mobile-inner .nav-gh {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--fg);
+  background: var(--surface);
+}
 
 /* Hero */
 .hero {
@@ -467,6 +513,9 @@ code {
 }
 
 @media (max-width: 860px) {
+  .nav-links { display: none; }
+  .nav-toggle { display: inline-flex; }
+  .nav-mobile { display: block; }
   .hero-grid, .grid-3, .install-grid, .curriculum-grid {
     grid-template-columns: 1fr;
   }
