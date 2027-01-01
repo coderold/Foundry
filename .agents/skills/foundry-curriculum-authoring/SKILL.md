@@ -28,7 +28,7 @@ Use `Check(VerificationCheckType.<Type>, """...""")` with valid JSON matching th
 
 - **`CommandSucceeds`**:
   `{"command":"dotnet build","workingDirectory":"Evently.Console"}` (`workingDirectory` is optional; supports `${workspaceRoot}` prefix).
-  - Note: only the first `CommandSucceeds` check per step is executed by `extension/src/verification.ts`.
+  - Note: only the first `CommandSucceeds` check per step is executed by `Foundry.Extensions/src/verification.ts`.
 - **`FileExists`**:
   `{"path":"Evently.Console/Event.cs"}`
 - **`FileContains`**:

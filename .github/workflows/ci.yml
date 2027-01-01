@@ -111,8 +111,7 @@ jobs:
           docker push "${IMAGE}:sha-${SHORT_SHA}"
           docker push "${IMAGE}:latest"
 
-  # ── Extension package (runs when extension/ changes) ─────────────────────────
-  # Scaffolded here — activates once extension/package.json exists.
+  # ── Extension package ────────────────────────────────────────────────────────
   extension-package:
     name: Package Extension
     runs-on: ubuntu-latest
@@ -125,7 +124,7 @@ jobs:
       - name: Check extension exists
         id: check
         run: |
-          if [ -f "extension/package.json" ]; then
+          if [ -f "Foundry.Extensions/package.json" ]; then
             echo "exists=true" >> $GITHUB_OUTPUT
           else
             echo "exists=false" >> $GITHUB_OUTPUT
@@ -137,27 +136,27 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: Foundry.Extensions/package-lock.json
 
       - name: Install dependencies
         if: steps.check.outputs.exists == 'true'
         run: npm ci
-        working-directory: extension
+        working-directory: Foundry.Extensions
 
       - name: Typecheck extension
         if: steps.check.outputs.exists == 'true'
         run: npm run typecheck
-        working-directory: extension
+        working-directory: Foundry.Extensions
 
       - name: Package extension
         if: steps.check.outputs.exists == 'true'
         run: npx vsce package --no-dependencies
-        working-directory: extension
+        working-directory: Foundry.Extensions
 
       - name: Upload .vsix artifact
         if: steps.check.outputs.exists == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: foundry-extension-${{ github.sha }}
-          path: extension/*.vsix
+          path: Foundry.Extensions/*.vsix
           retention-days: 30

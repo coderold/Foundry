@@ -4,7 +4,7 @@ description: >-
   Design backwards-compatible REST endpoints, DTOs, auth boundaries, and error
   contracts between Foundry.Api and the VS Code extension. Use when adding or
   changing API endpoints, request/response records, status codes, or extension
-  HTTP client calls in extension/src/api.ts.
+  HTTP client calls in Foundry.Extensions/src/api.ts.
 ---
 
 # Foundry API Contract & Compatibility Design
@@ -27,9 +27,9 @@ Place Minimal API route groups in `Foundry.Api/src/Foundry.Api/Endpoints/<Resour
 ## Backwards-Compatible DTO Evolution
 
 - **Additive changes only**: add new fields at the end of response records with safe defaults (e.g., `bool HasQuiz = true` on `TimelineDayDto`).
-- **Extension TypeScript mirrors**: mark newly added fields optional (`hasQuiz?: boolean`) in `extension/src/api.ts` and handle `undefined` explicitly (e.g., `lesson.hasQuiz !== false`).
+- **Extension TypeScript mirrors**: mark newly added fields optional (`hasQuiz?: boolean`) in `Foundry.Extensions/src/api.ts` and handle `undefined` explicitly (e.g., `lesson.hasQuiz !== false`).
 - **Never rename or remove** existing JSON fields without a versioned endpoint or coordinated deprecation.
-- Keep `camelCase` JSON property names aligned between ASP.NET Core defaults and `extension/src/api.ts` interfaces.
+- Keep `camelCase` JSON property names aligned between ASP.NET Core defaults and `Foundry.Extensions/src/api.ts` interfaces.
 
 ## Error & Status Code Contract
 
@@ -40,7 +40,7 @@ Place Minimal API route groups in `Foundry.Api/src/Foundry.Api/Endpoints/<Resour
 | Verification check failed | `422 UnprocessableEntity` | Body contains `CompleteTaskResult` (`passed`, `failureMessage`) |
 | Missing/unowned resource (`InvalidOperationException`) | `404 NotFound` | `{ error: string }` |
 
-Note: `request()` in `extension/src/api.ts` currently throws `${status}: ${text}` for non-2xx responses. When introducing new `422` or `400` flows, ensure the extension extracts user-facing messages instead of showing raw JSON.
+Note: `request()` in `Foundry.Extensions/src/api.ts` currently throws `${status}: ${text}` for non-2xx responses. When introducing new `422` or `400` flows, ensure the extension extracts user-facing messages instead of showing raw JSON.
 
 ## Authorization & Trust Boundary
 

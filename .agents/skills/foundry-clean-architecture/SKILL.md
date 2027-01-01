@@ -50,7 +50,7 @@ Adding a new verification check type follows the Strategy pattern:
 1. Add the enum value in `Foundry.Domain.Enums.VerificationCheckType`.
 2. Implement `IVerificationStrategy` in `Foundry.Application/Verification/Strategies/`.
 3. Register it as a singleton in `Foundry.Application/DependencyInjection.cs` (`VerificationEngine` indexes strategies by `Type`).
-4. Update `extension/src/verification.ts` if the extension must collect new local inputs.
+4. Update `Foundry.Extensions/src/verification.ts` if the extension must collect new local inputs.
 
 ## Design Review Checklist
 

@@ -54,5 +54,5 @@ When adding non-trivial DTO properties (like `TimelineDayDto.HasQuiz`), prefer o
 
 ## CI/CD & Deployment
 
-- **CI** (`.github/workflows/ci.yml`): runs on pushes and PRs to `main` — builds Release, runs domain/application unit tests, runs Testcontainers integration tests, builds Docker image, pushes `ghcr.io/<owner>/foundry-api:latest` & `sha-*` on `main`, and packages `extension/*.vsix` as an artifact.
+- **CI** (`.github/workflows/ci.yml`): runs on pushes and PRs to `main` — builds Release, runs domain/application unit tests, runs Testcontainers integration tests, builds Docker image, pushes `ghcr.io/<owner>/foundry-api:latest` & `sha-*` on `main`, and packages `Foundry.Extensions/*.vsix` as an artifact.
 - **Deploy** (`.github/workflows/deploy.yml`): triggers automatically after CI succeeds on `main` and deploys the GHCR image to Azure Web App (`vars.AZURE_WEBAPP_NAME`).

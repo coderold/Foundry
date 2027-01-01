@@ -1,8 +1,8 @@
 ---
 name: foundry-webview-ui-design
 description: >-
-  Design and structure the .NET Foundry VS Code sidebar webview UI (extension/src/panel.ts
-  and extension/src/webview/App.tsx). Use when designing new screens, UI components,
+  Design and structure the .NET Foundry VS Code sidebar webview UI (Foundry.Extensions/src/panel.ts
+  and Foundry.Extensions/src/webview/App.tsx). Use when designing new screens, UI components,
   loading/empty/error states, theme styling, or webview-to-extension message contracts.
 ---
 
@@ -12,13 +12,13 @@ The extension UI lives in a **narrow VS Code sidebar panel** (`foundry.panel`). 
 
 ## Theme & Design Tokens
 
-Always use the VS Code theme CSS variables mapped in `c` in `extension/src/webview/App.tsx` (never hardcode light/dark background or text hex values):
+Always use the VS Code theme CSS variables mapped in `c` in `Foundry.Extensions/src/webview/App.tsx` (never hardcode light/dark background or text hex values):
 - Surfaces/layout: `c.bg`, `c.surface`, `c.border`, `c.listHover`
 - Typography: `c.fg`, `c.muted`, `c.link`
 - Actions/status: `c.primary`, `c.primaryFg`, `c.passed`, `c.failed`, `c.focus`
 - Tinted banners: use `color-mix(in srgb, var(--vscode-...) 10-15%, transparent)` so badges work across light, dark, and high-contrast themes.
 
-Keep global markdown/animation styles inside `getHtml()` in `extension/src/panel.ts` (note the strict CSP: `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';`). Do not add external fonts, CDNs, or network image URLs.
+Keep global markdown/animation styles inside `getHtml()` in `Foundry.Extensions/src/panel.ts` (note the strict CSP: `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';`). Do not add external fonts, CDNs, or network image URLs.
 
 ## State Machine Architecture
 

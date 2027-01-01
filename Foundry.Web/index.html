@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>.NET Foundry — Learn Full-Stack .NET Inside VS Code</title>
+  <meta name="description" content="Learn full-stack .NET by building a real project inside VS Code — one verified step, one Conventional Commit at a time." />
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img src="assets/logo.png" alt=".NET Foundry logo" width="32" height="32" />
+        <span>.NET Foundry</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#how-it-works">How it works</a>
+        <a href="#curriculum">Curriculum</a>
+        <a href="#install">Install</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#faq">FAQ</a>
+        <a class="nav-gh" href="https://github.com/coderold/Foundry" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="pill pill-amber">⚡ VS Code Extension · .NET 10</div>
+          <h1>Learn full-stack <span class="gradient-text">.NET</span> by building a real project.</h1>
+          <p class="lead">
+            No endless videos. No copy-paste tutorials. Write real C# code right inside VS Code,
+            verify each step locally, commit with Conventional Commits, and keep your streak alive.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#install">Install Extension →</a>
+            <a class="btn btn-secondary" href="https://github.com/coderold/Foundry/releases/latest" target="_blank" rel="noopener noreferrer">Download .vsix</a>
+          </div>
+          <div class="hero-badges">
+            <span class="pill pill-indigo">10 Modules</span>
+            <span class="pill pill-emerald">Local Verification</span>
+            <span class="pill pill-amber">Streaks &amp; 3 Lives</span>
+          </div>
+        </div>
+
+        <!-- Styled sidebar preview -->
+        <div class="preview-card" aria-label=".NET Foundry sidebar preview">
+          <div class="preview-streak">
+            <span class="streak-chip">🔥 7d</span>
+            <span class="muted">streak</span>
+            <span class="lives">❤️❤️❤️</span>
+            <span class="lib-chip">📚</span>
+          </div>
+          <div class="preview-strip">
+            <span class="seg done"></span>
+            <span class="seg done"></span>
+            <span class="seg done"></span>
+            <span class="seg done"></span>
+            <span class="seg active"></span>
+            <span class="seg"></span>
+            <span class="seg"></span>
+            <span class="seg"></span>
+            <span class="seg"></span>
+            <span class="seg"></span>
+          </div>
+          <div class="preview-body">
+            <div class="preview-crumb">
+              <span class="crumb-link">Modules</span> / <span class="crumb-badge">M5</span> / Clean Architecture
+            </div>
+            <div class="preview-progress"><span style="width: 66%"></span></div>
+            <h3>Create the Event domain entity</h3>
+            <p>Add an encapsulated <code>Event.Create(...)</code> factory method that validates capacity and start date before constructing the entity.</p>
+            <div class="preview-tip">💡 Domain entities protect their own invariants — never expose public setters.</div>
+            <div class="preview-pass">
+              <div class="pass-title">✓ All checks passed!</div>
+              <div class="pass-sub">Now commit your work:</div>
+              <div class="commit-box">
+                <code>git commit -m "feat(domain): add Event entity"</code>
+                <button class="copy-btn" type="button" data-copy='git commit -m "feat(domain): add Event entity"'>Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="how-it-works" class="section">
+      <div class="container">
+        <h2>How it works</h2>
+        <p class="section-lead">Every lesson breaks down into small, hands-on steps inside your VS Code sidebar.</p>
+        <div class="grid-3">
+          <article class="card">
+            <div class="step-num c-indigo">1</div>
+            <h3>Open &amp; Sign In</h3>
+            <p>Install the extension, open the .NET Foundry icon in the Activity Bar, sign in with GitHub, and enroll in <strong>Evently</strong>.</p>
+          </article>
+          <article class="card">
+            <div class="step-num c-emerald">2</div>
+            <h3>Build &amp; Check</h3>
+            <p>Write the code in your own workspace. Click <strong>Check my work</strong> to run local build, file, and pattern verification checks.</p>
+          </article>
+          <article class="card">
+            <div class="step-num c-amber">3</div>
+            <h3>Commit &amp; Level Up</h3>
+            <p>Commit with the suggested Conventional Commit, pass the quick-check quiz, unlock the concept in your Library, and grow your streak.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Curriculum -->
+    <section id="curriculum" class="section section-alt">
+      <div class="container">
+        <h2>The Evently Curriculum</h2>
+        <p class="section-lead">10 progressive modules taking you from a fresh machine to a real full-stack .NET application.</p>
+        <div class="curriculum-grid">
+          <div class="mod-card"><span class="mod-badge" style="--accent:#6366f1">1</span><div><strong>Before You Write Code</strong><small>Tooling &amp; Git setup</small></div></div>
+          <div class="mod-card"><span class="mod-badge" style="--accent:#8b5cf6">2</span><div><strong>C# Fundamentals</strong><small>Types, OOP &amp; LINQ</small></div></div>
+          <div class="mod-card"><span class="mod-badge" style="--accent:#0ea5e9">3</span><div><strong>Git Workflow</strong><small>Commits, remotes &amp; history</small></div></div>
+          <div class="mod-card"><span class="mod-badge" style="--accent:#10b981">4</span><div><strong>ASP.NET Core Basics</strong><small>Minimal APIs &amp; HTTP</small></div></div>
+          <div class="mod-card"><span class="mod-badge" style="--accent:#f59e0b">5</span><div><strong>Clean Architecture</strong><small>Domain layer &amp; invariants</small></div></div>
+          <div class="mod-card"><span class="mod-badge" style="--accent:#ec4899">6</span><div><strong>EF Core + PostgreSQL</strong><small>DbContext &amp; migrations</small></div></div>
+          <div class="mod-card"><span class="mod-badge" style="--accent:#14b8a6">7</span><div><strong>Application &amp; CQRS</strong><small>MediatR &amp; FluentValidation</small></div></div>
+          <div class="mod-card"><span class="mod-badge" style="--accent:#f97316">8</span><div><strong>Authentication (JWT)</strong><small>Login &amp; protected routes</small></div></div>
+          <div class="mod-card"><span class="mod-badge" style="--accent:#3b82f6">9</span><div><strong>Docker</strong><small>Containerize your API</small></div></div>
+          <div class="mod-card"><span class="mod-badge" style="--accent:#a855f7">10</span><div><strong>React Frontend</strong><small>Connect UI to your API</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section id="screenshots" class="section">
+      <div class="container">
+        <h2>Screenshots</h2>
+        <p class="section-lead">Drop real VS Code screenshots into <code>Foundry.Web/assets/</code> to showcase each screen.</p>
+        <div class="grid-3">
+          <div class="shot-slot">
+            <div class="shot-label">Step Narrator &amp; Checks</div>
+            <p class="muted">Suggested: <code>assets/shot-step.png</code></p>
+          </div>
+          <div class="shot-slot">
+            <div class="shot-label">Module Roadmap &amp; Streak Bar</div>
+            <p class="muted">Suggested: <code>assets/shot-modules.png</code></p>
+          </div>
+          <div class="shot-slot">
+            <div class="shot-label">Quick-Check Quiz &amp; Library</div>
+            <p class="muted">Suggested: <code>assets/shot-quiz.png</code></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download & Install Tutorial -->
+    <section id="install" class="section section-alt">
+      <div class="container">
+        <h2>Download &amp; Setup</h2>
+        <p class="section-lead">Up and running in under 2 minutes.</p>
+
+        <div class="install-grid">
+          <article class="card">
+            <h3>Prerequisites</h3>
+            <ul class="check-list">
+              <li><a href="https://code.visualstudio.com/" target="_blank" rel="noopener noreferrer">VS Code</a> (v1.90 or later)</li>
+              <li><a href="https://dotnet.microsoft.com/download" target="_blank" rel="noopener noreferrer">.NET 10 SDK</a></li>
+              <li><a href="https://git-scm.com/" target="_blank" rel="noopener noreferrer">Git</a></li>
+              <li>A free GitHub account</li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <h3>Option A — VS Code Marketplace</h3>
+            <ol class="num-list">
+              <li>Open Extensions in VS Code (<code>Ctrl+Shift+X</code> / <code>Cmd+Shift+X</code>)</li>
+              <li>Search for <strong>.NET Foundry</strong></li>
+              <li>Click <strong>Install</strong></li>
+              <li>Open the anvil icon in the Activity Bar and click <strong>Sign in with GitHub</strong></li>
+            </ol>
+          </article>
+
+          <article class="card">
+            <h3>Option B — Manual .vsix Install</h3>
+            <ol class="num-list">
+              <li>Download <code>dotnet-foundry-0.3.2.vsix</code> from <a href="https://github.com/coderold/Foundry/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a></li>
+              <li>Run this command in your terminal:</li>
+            </ol>
+            <div class="commit-box">
+              <code>code --install-extension dotnet-foundry-0.3.2.vsix</code>
+              <button class="copy-btn" type="button" data-copy="code --install-extension dotnet-foundry-0.3.2.vsix">Copy</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section">
+      <div class="container faq-wrap">
+        <h2>Frequently Asked Questions</h2>
+
+        <details class="faq-item">
+          <summary>Do I need to install PostgreSQL or set up any servers first?</summary>
+          <p>No. You only need VS Code, .NET 10 SDK, Git, and a GitHub account to start. When you reach Module 6 (EF Core + PostgreSQL), the lessons guide you through running Postgres locally with Docker.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>How does "Check my work" verify my code?</summary>
+          <p>The extension runs verification checks locally in your workspace folder (file existence, content/pattern checks, and build commands) and submits the result to record your step completion and streak.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>How do streaks and the 3 lives work?</summary>
+          <p>Complete at least one verified step each day to extend your streak. You start with <strong>3 lives</strong> — missing a day spends one life instead of wiping your streak. If all lives run out, your streak resets and your lives refill so you can restart anytime.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Why do some early lessons skip the quiz?</summary>
+          <p>Setup lessons in Module 1 (like checking your machine tooling and configuring Git) intentionally have no quiz so you can get coding immediately. They still mark complete and unlock in your Knowledge Library.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Does it work on Windows, macOS, and Linux?</summary>
+          <p>Yes — anywhere VS Code, .NET 10, and Git run.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>What happens when I sign in with GitHub?</summary>
+          <p>GitHub OAuth is used solely to identify your account and save your progress, streak, and unlocked Knowledge Library across sessions. Your session uses a signed CSRF-protected loopback callback.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <img src="assets/logo.png" alt=".NET Foundry" width="24" height="24" />
+        <span>.NET Foundry</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/coderold/Foundry" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/coderold/Foundry/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/coderold/Foundry/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
+        <span class="muted">MIT License</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

@@ -21,22 +21,22 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: Foundry.Extensions/package-lock.json
 
       - name: Install dependencies
         run: npm ci
-        working-directory: extension
+        working-directory: Foundry.Extensions
 
       - name: Typecheck extension
         run: npm run typecheck
-        working-directory: extension
+        working-directory: Foundry.Extensions
 
       - name: Build extension
         run: npm run build
-        working-directory: extension
+        working-directory: Foundry.Extensions
 
       - name: Publish to Marketplace
         run: npx vsce publish --skip-duplicate --oidc
-        working-directory: extension
+        working-directory: Foundry.Extensions
         env:
           VSCE_PUBLISHER: coderold67
