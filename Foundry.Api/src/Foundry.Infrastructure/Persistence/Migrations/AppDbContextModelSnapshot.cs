@@ -44,7 +44,8 @@ namespace Foundry.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "Type")
+                        .IsUnique();
 
                     b.ToTable("Badges");
                 });

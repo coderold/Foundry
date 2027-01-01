@@ -11,6 +11,8 @@ public sealed class BadgeConfiguration : IEntityTypeConfiguration<Badge>
     {
         builder.HasKey(b => b.Id);
 
+        builder.HasIndex(b => new { b.UserId, b.Type }).IsUnique();
+
         builder.Property(b => b.Type)
             .IsRequired()
             .HasConversion<string>()

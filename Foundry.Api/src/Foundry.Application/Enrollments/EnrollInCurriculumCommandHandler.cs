@@ -1,5 +1,6 @@
 using Foundry.Application.Common;
 using Foundry.Domain.Entities;
+using Foundry.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,7 +21,15 @@ public sealed class EnrollInCurriculumCommandHandler(IAppDbContext db)
         var enrollment = Enrollment.Create(request.UserId, request.CurriculumId, alreadyEnrolled);
 
         db.Enrollments.Add(enrollment);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException?.Data["SqlState"] as string == "23505"
+            || ex.InnerException?.Message.Contains("23505", StringComparison.Ordinal) == true)
+        {
+            throw new DuplicateEnrollmentException(request.UserId, request.CurriculumId);
+        }
 
         return enrollment.Id;
     }

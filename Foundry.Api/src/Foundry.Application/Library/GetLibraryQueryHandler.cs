@@ -11,6 +11,7 @@ public sealed class GetLibraryQueryHandler(IAppDbContext db)
         GetLibraryQuery request, CancellationToken cancellationToken)
     {
         var entries = await db.LibraryEntries
+            .AsNoTracking()
             .Where(le => le.UserId == request.UserId)
             .Include(le => le.Day)
                 .ThenInclude(d => d.Module)
@@ -19,19 +20,23 @@ public sealed class GetLibraryQueryHandler(IAppDbContext db)
             .ToListAsync(cancellationToken);
 
         var modules = entries
-            .GroupBy(le => le.Day.Module)
-            .OrderBy(g => g.Key.Order)
-            .Select(g => new LibraryModuleDto(
-                g.Key.Id,
-                g.Key.Title,
-                g.Key.Order,
-                g.OrderBy(le => le.Day.Order)
-                 .Select(le => new LibraryEntryDto(
-                     le.DayId,
-                     le.Day.Title,
-                     le.Day.Concept,
-                     le.UnlockedAtUtc))
-                 .ToList()))
+            .GroupBy(le => le.Day.Module.Id)
+            .Select(g =>
+            {
+                var mod = g.First().Day.Module;
+                return new LibraryModuleDto(
+                    mod.Id,
+                    mod.Title,
+                    mod.Order,
+                    g.OrderBy(le => le.Day.Order)
+                     .Select(le => new LibraryEntryDto(
+                         le.DayId,
+                         le.Day.Title,
+                         le.Day.Concept,
+                         le.UnlockedAtUtc))
+                     .ToList());
+            })
+            .OrderBy(m => m.Order)
             .ToList();
 
         return new LibraryResult(modules);

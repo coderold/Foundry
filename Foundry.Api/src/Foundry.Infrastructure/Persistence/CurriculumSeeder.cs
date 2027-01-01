@@ -222,7 +222,7 @@ VS Code will reload with `Evently` as the workspace. The terminal prompt should 
             requiresVerification: true,
             tip: "If 'code .' doesn't work, open VS Code manually and use File → Open Folder",
             checks: new[] {
-                Check(VerificationCheckType.CommandSucceeds, """{"command":"pwd"}""")
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet --version"}""")
             });
 
         AddStep(db, m0l3.Id,
@@ -938,7 +938,7 @@ You should see `origin` pointing to your GitHub repo.
             requiresVerification: true,
             tip: "Install the GitHub CLI with: winget install GitHub.cli (Windows) or brew install gh (Mac)",
             checks: new[] {
-                Check(VerificationCheckType.CommandSucceeds, """{"command":"git remote -v"}""")
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git remote get-url origin"}""")
             });
 
         AddStep(db, m2l2.Id,
@@ -1506,7 +1506,7 @@ You should see `evently-db` in the list with status `Up`.
             requiresVerification: true,
             tip: "postgres:16-alpine is a minimal Postgres image — fast to download, small footprint",
             checks: new[] {
-                Check(VerificationCheckType.CommandSucceeds, """{"command":"docker ps"}""")
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"docker inspect -f \"{{.State.Running}}\" evently-db"}""")
             });
 
         AddStep(db, m5l1.Id,

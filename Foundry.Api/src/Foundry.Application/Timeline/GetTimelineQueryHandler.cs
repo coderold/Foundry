@@ -10,6 +10,7 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
     public async Task<TimelineResult> Handle(GetTimelineQuery request, CancellationToken cancellationToken)
     {
         var enrollment = await db.Enrollments
+            .AsNoTracking()
             .Include(e => e.Curriculum)
                 .ThenInclude(c => c.Modules)
                     .ThenInclude(m => m.Days)
@@ -22,19 +23,25 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
                 $"User {request.UserId} is not enrolled in curriculum {request.CurriculumId}.");
 
         var completions = await db.StepCompletions
+            .AsNoTracking()
             .Where(sc => sc.EnrollmentId == enrollment.Id)
             .ToListAsync(cancellationToken);
 
-        var completedStepIds = completions.Select(c => c.StepId).ToHashSet();
+        var completionByStepId = completions.ToDictionary(c => c.StepId);
+        var completedStepIds = completionByStepId.Keys.ToHashSet();
 
         var progressByDayId = await db.DayProgressRecords
+            .AsNoTracking()
             .Where(dp => dp.EnrollmentId == enrollment.Id)
             .ToDictionaryAsync(dp => dp.DayId, cancellationToken);
 
         var streak = await db.StreakRecords
+            .AsNoTracking()
             .FirstOrDefaultAsync(s => s.UserId == request.UserId, cancellationToken);
 
         var lessonIdsWithQuiz = (await db.QuizQuestions
+            .AsNoTracking()
+            .Where(q => q.Day.Module.CurriculumId == request.CurriculumId)
             .Select(q => q.DayId)
             .Distinct()
             .ToListAsync(cancellationToken))
@@ -74,8 +81,7 @@ public sealed class GetTimelineQueryHandler(IAppDbContext db)
                                     s.Order,
                                     s.RequiresVerification,
                                     IsComplete: completedStepIds.Contains(s.Id),
-                                    CommitSha: completions
-                                        .FirstOrDefault(c => c.StepId == s.Id)?.CommitSha,
+                                    CommitSha: completionByStepId.TryGetValue(s.Id, out var sc) ? sc.CommitSha : null,
                                     s.SuggestedCommitMessage,
                                     s.CommitMessageExplanation,
                                     s.VerificationChecks
