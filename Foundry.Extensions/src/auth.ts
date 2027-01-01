@@ -120,12 +120,105 @@ export class AuthService {
           "Referrer-Policy": "no-referrer",
           "X-Content-Type-Options": "nosniff",
         });
-        res.end(`
-          <html><body style="font-family:sans-serif;padding:2rem;text-align:center">
-            <h2>✅ Signed in to Foundry</h2>
-            <p>You can close this tab and return to VS Code.</p>
-          </body></html>
-        `);
+        res.end(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Signed in — .NET Foundry</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: #eef2ff;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(99, 102, 241, 0.22), transparent 42%),
+        radial-gradient(circle at 82% 85%, rgba(245, 158, 11, 0.14), transparent 40%),
+        #0b0e17;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      padding: 36px 32px;
+      text-align: center;
+      background: #121726;
+      border: 1px solid #252d47;
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 20px;
+    }
+    .check-ring {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 20px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(16, 185, 129, 0.16);
+      border: 2px solid #10b981;
+      box-shadow: 0 0 28px rgba(16, 185, 129, 0.28);
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      letter-spacing: -0.01em;
+    }
+    .accent {
+      background: linear-gradient(90deg, #818cf8, #f59e0b);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    p {
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1.6;
+      margin-bottom: 22px;
+    }
+    .hint {
+      display: inline-block;
+      font-size: 12px;
+      color: #a5b4fc;
+      background: rgba(99, 102, 241, 0.14);
+      border: 1px solid rgba(99, 102, 241, 0.32);
+      border-radius: 8px;
+      padding: 8px 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">.NET Foundry</div>
+    <div class="check-ring" aria-hidden="true">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    </div>
+    <h1>Signed in to <span class="accent">Foundry</span></h1>
+    <p>Authentication succeeded. Your account is now connected to VS Code.</p>
+    <div class="hint">You can safely close this tab and return to VS Code.</div>
+  </div>
+</body>
+</html>`);
 
         finish(() => resolve({ token, userId, username, displayName }));
       });
