@@ -73,7 +73,9 @@ export class AuthService {
         if (timeoutHandle) clearTimeout(timeoutHandle);
         fn();
         server.close();
-        server.closeAllConnections?.();
+        // Idle-only: closing all connections could truncate the success page
+        // response that was just written.
+        server.closeIdleConnections?.();
       };
 
       const server = http.createServer((req, res) => {

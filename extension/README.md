@@ -23,14 +23,26 @@ No videos. No copy-pasting. You write real C# code, the extension checks your wo
 
 | Module | Topics |
 |--------|--------|
-| 1 | C# fundamentals |
-| 2 | ASP.NET Core minimal API |
-| 3 | Domain layer + Clean Architecture |
-| 4 | EF Core + PostgreSQL |
-| 5 | CQRS with MediatR |
-| 6 | JWT authentication |
-| 7 | Docker |
-| 8 | React frontend |
+| 1 | Before you write code (tooling, Git setup) |
+| 2 | C# fundamentals |
+| 3 | Git workflow |
+| 4 | ASP.NET Core basics |
+| 5 | Clean Architecture |
+| 6 | EF Core + PostgreSQL |
+| 7 | Application layer + CQRS |
+| 8 | Authentication with JWT |
+| 9 | Docker |
+| 10 | React frontend |
+
+## Commands
+
+- **.NET Foundry: Sign In with GitHub** / **Sign Out**
+- **.NET Foundry: Open Panel**
+- **.NET Foundry: Submit Current Task** — runs "Check my work" for the step you're viewing
+
+## Settings
+
+- `foundry.apiUrl` — API base URL (user/application scope only; must be `https://`, or `http://localhost` for local development)
 
 ## Streaks
 

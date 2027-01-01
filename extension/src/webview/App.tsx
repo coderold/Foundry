@@ -23,11 +23,14 @@ safeRenderer.html = ({ text }) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-safeRenderer.link = ({ href, title, text }) => {
+safeRenderer.link = function ({ href, title, tokens }) {
   const safeHref = href && /^(https?:\/\/|#)/i.test(href.trim()) ? href.trim() : "#";
-  const escapedHref = safeHref.replace(/"/g, "&quot;");
-  const titleAttr = title ? ` title="${title.replace(/"/g, "&quot;")}"` : "";
-  return `<a href="${escapedHref}"${titleAttr}>${text}</a>`;
+  const escapedHref = safeHref.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const titleAttr = title ? ` title="${title.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"` : "";
+  // Render link text through the inline parser so nested raw HTML still goes
+  // through the escaping `html` renderer above (raw `text` would bypass it).
+  const inner = this.parser.parseInline(tokens);
+  return `<a href="${escapedHref}"${titleAttr}>${inner}</a>`;
 };
 
 function md(text: string) {
@@ -482,7 +485,7 @@ function ModuleListScreen({ username, streak, timeline, onSelectLesson, onLibrar
   );
 }
 
-function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx, onModules, onModuleClick, onLibrary, onQuiz, onNextLesson }: {
+type StepScreenProps = {
   username: string;
   streak: StreakDto;
   timeline: TimelineResult;
@@ -494,25 +497,35 @@ function StepScreen({ username, streak, timeline, moduleIdx, lessonIdx, stepIdx,
   onLibrary: () => void;
   onQuiz: () => void;
   onNextLesson: () => void;
-}) {
-  const mod = timeline.modules[moduleIdx];
-  const lesson = mod?.days[lessonIdx];
-  const step = lesson?.steps[stepIdx];
+};
 
+// Guard wrapper: validates indices before rendering the hook-based body so
+// hooks are never called conditionally (Rules of Hooks).
+function StepScreen(props: StepScreenProps) {
+  const mod = props.timeline.modules[props.moduleIdx];
+  const lesson = mod?.days[props.lessonIdx];
+  const step = lesson?.steps[props.stepIdx];
+  if (!mod || !lesson || !step) {
+    return (
+      <div style={{ padding: "16px" }}>
+        <div style={{ fontSize: "12px", color: c.muted, marginBottom: "10px" }}>No step available here.</div>
+        <Btn onClick={props.onModules}>Back to modules</Btn>
+      </div>
+    );
+  }
+  return <StepScreenBody {...props} mod={mod} lesson={lesson} step={step} />;
+}
+
+function StepScreenBody({ streak, timeline, moduleIdx, lessonIdx, stepIdx, onModules, onModuleClick, onLibrary, onQuiz, onNextLesson, mod, lesson, step }: StepScreenProps & {
+  mod: ModuleDto;
+  lesson: LessonDto;
+  step: StepDto;
+}) {
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState<{ passed: boolean; message: string | null; commitMsg: string | null; commitExpl: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  if (!mod || !lesson || !step) {
-    return (
-      <div style={{ padding: "16px" }}>
-        <div style={{ fontSize: "12px", color: c.muted, marginBottom: "10px" }}>No step available here.</div>
-        <Btn onClick={onModules}>Back to modules</Btn>
-      </div>
-    );
-  }
 
   // Reset when step changes and notify extension host of active step
   useEffect(() => {
