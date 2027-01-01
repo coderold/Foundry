@@ -1,16 +1,40 @@
 import { useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import {
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Code2,
+  Container,
+  Copy,
+  Database,
+  Download,
+  ExternalLink,
+  Flame,
+  GitCommitHorizontal,
+  Heart,
+  Image as ImageIcon,
+  Layers,
+  Layout,
+  ShieldCheck,
+  Terminal,
+  Workflow,
+  Wrench,
+  Zap,
+} from "lucide-react";
 
 const MODULES = [
-  { order: 1, title: "Before You Write Code", sub: "Tooling & Git setup", color: "#6366f1" },
-  { order: 2, title: "C# Fundamentals", sub: "Types, OOP & LINQ", color: "#8b5cf6" },
-  { order: 3, title: "Git Workflow", sub: "Commits, remotes & history", color: "#0ea5e9" },
-  { order: 4, title: "ASP.NET Core Basics", sub: "Minimal APIs & HTTP", color: "#10b981" },
-  { order: 5, title: "Clean Architecture", sub: "Domain layer & invariants", color: "#f59e0b" },
-  { order: 6, title: "EF Core + PostgreSQL", sub: "DbContext & migrations", color: "#ec4899" },
-  { order: 7, title: "Application & CQRS", sub: "MediatR & FluentValidation", color: "#14b8a6" },
-  { order: 8, title: "Authentication (JWT)", sub: "Login & protected routes", color: "#f97316" },
-  { order: 9, title: "Docker", sub: "Containerize your API", color: "#3b82f6" },
-  { order: 10, title: "React Frontend", sub: "Connect UI to your API", color: "#a855f7" },
+  { order: 1, title: "Before You Write Code", sub: "Tooling & Git setup", color: "#6366f1", icon: Wrench },
+  { order: 2, title: "C# Fundamentals", sub: "Types, OOP & LINQ", color: "#8b5cf6", icon: Code2 },
+  { order: 3, title: "Git Workflow", sub: "Commits, remotes & history", color: "#0ea5e9", icon: GitCommitHorizontal },
+  { order: 4, title: "ASP.NET Core Basics", sub: "Minimal APIs & HTTP", color: "#10b981", icon: Terminal },
+  { order: 5, title: "Clean Architecture", sub: "Domain layer & invariants", color: "#f59e0b", icon: Layers },
+  { order: 6, title: "EF Core + PostgreSQL", sub: "DbContext & migrations", color: "#ec4899", icon: Database },
+  { order: 7, title: "Application & CQRS", sub: "MediatR & FluentValidation", color: "#14b8a6", icon: Workflow },
+  { order: 8, title: "Authentication (JWT)", sub: "Login & protected routes", color: "#f97316", icon: ShieldCheck },
+  { order: 9, title: "Docker", sub: "Containerize your API", color: "#3b82f6", icon: Container },
+  { order: 10, title: "React Frontend", sub: "Connect UI to your API", color: "#a855f7", icon: Layout },
 ];
 
 const FAQS = [
@@ -40,6 +64,16 @@ const FAQS = [
   },
 ];
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: "easeOut" as const } },
+};
+
+const stagger = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.06 } },
+};
+
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -54,9 +88,66 @@ function CopyButton({ text }: { text: string }) {
   }
 
   return (
-    <button className="copy-btn" type="button" onClick={handleCopy}>
-      {copied ? "✓ Copied" : "Copy"}
-    </button>
+    <motion.button
+      whileTap={{ scale: 0.94 }}
+      className="copy-btn"
+      type="button"
+      onClick={handleCopy}
+    >
+      {copied ? <Check size={13} /> : <Copy size={13} />}
+      <span>{copied ? "Copied" : "Copy"}</span>
+    </motion.button>
+  );
+}
+
+function FaqAccordion() {
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
+
+  return (
+    <div className="faq-list">
+      {FAQS.map((item, idx) => {
+        const isOpen = openIdx === idx;
+        return (
+          <motion.div
+            key={item.q}
+            className="faq-item"
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.35, delay: idx * 0.04 }}
+          >
+            <button
+              type="button"
+              className="faq-trigger"
+              aria-expanded={isOpen}
+              onClick={() => setOpenIdx(isOpen ? null : idx)}
+            >
+              <span>{item.q}</span>
+              <motion.span
+                className="faq-chevron"
+                animate={{ rotate: isOpen ? 180 : 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                <ChevronDown size={18} />
+              </motion.span>
+            </button>
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.22, ease: "easeInOut" }}
+                  style={{ overflow: "hidden" }}
+                >
+                  <p className="faq-answer">{item.a}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -65,7 +156,7 @@ export function App() {
   const commitCmd = 'git commit -m "feat(domain): add Event entity"';
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <header className="nav">
         <div className="container nav-inner">
           <a className="brand" href="#top">
@@ -84,7 +175,7 @@ export function App() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              GitHub ↗
+              GitHub <ExternalLink size={13} />
             </a>
           </nav>
         </div>
@@ -92,57 +183,106 @@ export function App() {
 
       <main id="top">
         <section className="hero">
+          <div className="hero-orb orb-indigo" aria-hidden="true" />
+          <div className="hero-orb orb-amber" aria-hidden="true" />
+
           <div className="container hero-grid">
-            <div className="hero-copy">
-              <div className="pill pill-amber">⚡ VS Code Extension · .NET 10</div>
-              <h1>
+            <motion.div
+              className="hero-copy"
+              initial="hidden"
+              animate="show"
+              variants={stagger}
+            >
+              <motion.div variants={fadeUp} className="pill pill-amber">
+                <Zap size={13} /> VS Code Extension · .NET 10
+              </motion.div>
+              <motion.h1 variants={fadeUp}>
                 Learn full-stack <span className="gradient-text">.NET</span> by building a real project.
-              </h1>
-              <p className="lead">
+              </motion.h1>
+              <motion.p variants={fadeUp} className="lead">
                 No endless videos. No copy-paste tutorials. Write real C# code right inside VS Code,
                 verify each step locally, commit with Conventional Commits, and keep your streak alive.
-              </p>
-              <div className="cta-row">
-                <a className="btn btn-primary" href="#install">
-                  Install Extension →
-                </a>
-                <a
+              </motion.p>
+              <motion.div variants={fadeUp} className="cta-row">
+                <motion.a
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                  className="btn btn-primary"
+                  href="#install"
+                >
+                  <Download size={16} /> Install Extension
+                </motion.a>
+                <motion.a
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
                   className="btn btn-secondary"
                   href="https://github.com/coderold/Foundry/releases/latest"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   Download .vsix
-                </a>
-              </div>
-              <div className="hero-badges">
-                <span className="pill pill-indigo">10 Modules</span>
-                <span className="pill pill-emerald">Local Verification</span>
-                <span className="pill pill-amber">Streaks &amp; 3 Lives</span>
-              </div>
-            </div>
+                </motion.a>
+              </motion.div>
+              <motion.div variants={fadeUp} className="hero-badges">
+                <span className="pill pill-indigo">
+                  <Layers size={12} /> 10 Modules
+                </span>
+                <span className="pill pill-emerald">
+                  <CheckCircle2 size={12} /> Local Verification
+                </span>
+                <span className="pill pill-amber">
+                  <Flame size={12} /> Streaks &amp; 3 Lives
+                </span>
+              </motion.div>
+            </motion.div>
 
-            <div className="preview-card" aria-label=".NET Foundry sidebar preview">
+            <motion.div
+              className="preview-card"
+              aria-label=".NET Foundry sidebar preview"
+              initial={{ opacity: 0, y: 24, scale: 0.97 }}
+              animate={{ opacity: 1, y: [0, -6, 0], scale: 1 }}
+              transition={{
+                opacity: { duration: 0.5, ease: "easeOut" },
+                scale: { duration: 0.5, ease: "easeOut" },
+                y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 0.5 },
+              }}
+            >
               <div className="preview-streak">
-                <span className="streak-chip">🔥 7d</span>
+                <span className="streak-chip">
+                  <Flame size={12} /> 7d
+                </span>
                 <span className="muted">streak</span>
-                <span className="lives">❤️❤️❤️</span>
-                <span className="lib-chip">📚</span>
+                <span className="lives" aria-label="3 lives remaining">
+                  <Heart size={13} fill="#f43f5e" color="#f43f5e" />
+                  <Heart size={13} fill="#f43f5e" color="#f43f5e" />
+                  <Heart size={13} fill="#f43f5e" color="#f43f5e" />
+                </span>
+                <span className="lib-chip" aria-hidden="true">
+                  <BookOpen size={13} />
+                </span>
               </div>
               <div className="preview-strip">
                 {MODULES.map((m, i) => (
-                  <span
+                  <motion.span
                     key={m.order}
                     className={`seg${i < 4 ? " done" : i === 4 ? " active" : ""}`}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.3, delay: 0.25 + i * 0.04 }}
                   />
                 ))}
               </div>
               <div className="preview-body">
                 <div className="preview-crumb">
-                  <span className="crumb-link">Modules</span> / <span className="crumb-badge">M5</span> / Clean Architecture
+                  <span className="crumb-link">Modules</span> /{" "}
+                  <span className="crumb-badge">M5</span> / Clean Architecture
                 </div>
                 <div className="preview-progress">
-                  <span style={{ width: "66%" }} />
+                  <motion.span
+                    initial={{ width: "0%" }}
+                    animate={{ width: "66%" }}
+                    transition={{ duration: 0.9, delay: 0.5, ease: "easeOut" }}
+                  />
                 </div>
                 <h3>Create the Event domain entity</h3>
                 <p>
@@ -152,109 +292,186 @@ export function App() {
                 <div className="preview-tip">
                   💡 Domain entities protect their own invariants — never expose public setters.
                 </div>
-                <div className="preview-pass">
-                  <div className="pass-title">✓ All checks passed!</div>
+                <motion.div
+                  className="preview-pass"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: 0.8 }}
+                >
+                  <div className="pass-title">
+                    <CheckCircle2 size={14} /> All checks passed!
+                  </div>
                   <div className="pass-sub">Now commit your work:</div>
                   <div className="commit-box">
                     <code>{commitCmd}</code>
                     <CopyButton text={commitCmd} />
                   </div>
-                </div>
+                </motion.div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </section>
 
         <section id="how-it-works" className="section">
           <div className="container">
-            <h2>How it works</h2>
-            <p className="section-lead">
-              Every lesson breaks down into small, hands-on steps inside your VS Code sidebar.
-            </p>
-            <div className="grid-3">
-              <article className="card">
-                <div className="step-num c-indigo">1</div>
+            <motion.div
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.3 }}
+              variants={fadeUp}
+            >
+              <h2>How it works</h2>
+              <p className="section-lead">
+                Every lesson breaks down into small, hands-on steps inside your VS Code sidebar.
+              </p>
+            </motion.div>
+            <motion.div
+              className="grid-3"
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={stagger}
+            >
+              <motion.article variants={fadeUp} whileHover={{ y: -4 }} className="card">
+                <div className="step-num c-indigo">
+                  <Terminal size={16} />
+                </div>
                 <h3>Open &amp; Sign In</h3>
                 <p>
                   Install the extension, open the .NET Foundry icon in the Activity Bar, sign in
                   with GitHub, and enroll in <strong>Evently</strong>.
                 </p>
-              </article>
-              <article className="card">
-                <div className="step-num c-emerald">2</div>
+              </motion.article>
+              <motion.article variants={fadeUp} whileHover={{ y: -4 }} className="card">
+                <div className="step-num c-emerald">
+                  <CheckCircle2 size={16} />
+                </div>
                 <h3>Build &amp; Check</h3>
                 <p>
                   Write the code in your own workspace. Click <strong>Check my work</strong> to run
                   local build, file, and pattern verification checks.
                 </p>
-              </article>
-              <article className="card">
-                <div className="step-num c-amber">3</div>
+              </motion.article>
+              <motion.article variants={fadeUp} whileHover={{ y: -4 }} className="card">
+                <div className="step-num c-amber">
+                  <Flame size={16} />
+                </div>
                 <h3>Commit &amp; Level Up</h3>
                 <p>
                   Commit with the suggested Conventional Commit, pass the quick-check quiz, unlock
                   the concept in your Library, and grow your streak.
                 </p>
-              </article>
-            </div>
+              </motion.article>
+            </motion.div>
           </div>
         </section>
 
         <section id="curriculum" className="section section-alt">
           <div className="container">
-            <h2>The Evently Curriculum</h2>
-            <p className="section-lead">
-              10 progressive modules taking you from a fresh machine to a real full-stack .NET application.
-            </p>
-            <div className="curriculum-grid">
-              {MODULES.map((m) => (
-                <div className="mod-card" key={m.order}>
-                  <span
-                    className="mod-badge"
-                    style={{ "--accent": m.color } as React.CSSProperties}
+            <motion.div
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.3 }}
+              variants={fadeUp}
+            >
+              <h2>The Evently Curriculum</h2>
+              <p className="section-lead">
+                10 progressive modules taking you from a fresh machine to a real full-stack .NET application.
+              </p>
+            </motion.div>
+            <motion.div
+              className="curriculum-grid"
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.15 }}
+              variants={stagger}
+            >
+              {MODULES.map((m) => {
+                const Icon = m.icon;
+                return (
+                  <motion.div
+                    className="mod-card"
+                    key={m.order}
+                    variants={fadeUp}
+                    whileHover={{ y: -3, borderColor: m.color }}
+                    transition={{ type: "spring", stiffness: 320, damping: 24 }}
                   >
-                    {m.order}
-                  </span>
-                  <div>
-                    <strong>{m.title}</strong>
-                    <small>{m.sub}</small>
-                  </div>
-                </div>
-              ))}
-            </div>
+                    <span
+                      className="mod-badge"
+                      style={{ "--accent": m.color } as React.CSSProperties}
+                    >
+                      <Icon size={15} />
+                    </span>
+                    <div>
+                      <strong>
+                        {m.order}. {m.title}
+                      </strong>
+                      <small>{m.sub}</small>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
           </div>
         </section>
 
         <section id="screenshots" className="section">
           <div className="container">
-            <h2>Screenshots</h2>
-            <p className="section-lead">
-              Drop real VS Code screenshots into <code>Foundry.Web/public/</code> to showcase each screen.
-            </p>
-            <div className="grid-3">
-              <div className="shot-slot">
-                <div className="shot-label">Step Narrator &amp; Checks</div>
-                <p className="muted">Suggested: <code>/shot-step.png</code></p>
-              </div>
-              <div className="shot-slot">
-                <div className="shot-label">Module Roadmap &amp; Streak Bar</div>
-                <p className="muted">Suggested: <code>/shot-modules.png</code></p>
-              </div>
-              <div className="shot-slot">
-                <div className="shot-label">Quick-Check Quiz &amp; Library</div>
-                <p className="muted">Suggested: <code>/shot-quiz.png</code></p>
-              </div>
-            </div>
+            <motion.div
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.3 }}
+              variants={fadeUp}
+            >
+              <h2>Screenshots</h2>
+              <p className="section-lead">
+                Drop real VS Code screenshots into <code>Foundry.Web/public/</code> to showcase each screen.
+              </p>
+            </motion.div>
+            <motion.div
+              className="grid-3"
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={stagger}
+            >
+              {[
+                { label: "Step Narrator & Checks", file: "/shot-step.png" },
+                { label: "Module Roadmap & Streak Bar", file: "/shot-modules.png" },
+                { label: "Quick-Check Quiz & Library", file: "/shot-quiz.png" },
+              ].map((slot) => (
+                <motion.div key={slot.file} variants={fadeUp} whileHover={{ y: -3 }} className="shot-slot">
+                  <ImageIcon size={24} className="shot-icon" />
+                  <div className="shot-label">{slot.label}</div>
+                  <p className="muted">
+                    Suggested: <code>{slot.file}</code>
+                  </p>
+                </motion.div>
+              ))}
+            </motion.div>
           </div>
         </section>
 
         <section id="install" className="section section-alt">
           <div className="container">
-            <h2>Download &amp; Setup</h2>
-            <p className="section-lead">Up and running in under 2 minutes.</p>
+            <motion.div
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.3 }}
+              variants={fadeUp}
+            >
+              <h2>Download &amp; Setup</h2>
+              <p className="section-lead">Up and running in under 2 minutes.</p>
+            </motion.div>
 
-            <div className="install-grid">
-              <article className="card">
+            <motion.div
+              className="install-grid"
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={stagger}
+            >
+              <motion.article variants={fadeUp} className="card">
                 <h3>Prerequisites</h3>
                 <ul className="check-list">
                   <li>
@@ -275,19 +492,27 @@ export function App() {
                   </li>
                   <li>A free GitHub account</li>
                 </ul>
-              </article>
+              </motion.article>
 
-              <article className="card">
+              <motion.article variants={fadeUp} className="card">
                 <h3>Option A — VS Code Marketplace</h3>
                 <ol className="num-list">
-                  <li>Open Extensions in VS Code (<code>Ctrl+Shift+X</code> / <code>Cmd+Shift+X</code>)</li>
-                  <li>Search for <strong>.NET Foundry</strong></li>
-                  <li>Click <strong>Install</strong></li>
-                  <li>Open the anvil icon in the Activity Bar and click <strong>Sign in with GitHub</strong></li>
+                  <li>
+                    Open Extensions in VS Code (<code>Ctrl+Shift+X</code> / <code>Cmd+Shift+X</code>)
+                  </li>
+                  <li>
+                    Search for <strong>.NET Foundry</strong>
+                  </li>
+                  <li>
+                    Click <strong>Install</strong>
+                  </li>
+                  <li>
+                    Open the anvil icon in the Activity Bar and click <strong>Sign in with GitHub</strong>
+                  </li>
                 </ol>
-              </article>
+              </motion.article>
 
-              <article className="card">
+              <motion.article variants={fadeUp} className="card">
                 <h3>Option B — Manual .vsix Install</h3>
                 <ol className="num-list">
                   <li>
@@ -306,20 +531,22 @@ export function App() {
                   <code>{vsixCmd}</code>
                   <CopyButton text={vsixCmd} />
                 </div>
-              </article>
-            </div>
+              </motion.article>
+            </motion.div>
           </div>
         </section>
 
         <section id="faq" className="section">
           <div className="container faq-wrap">
-            <h2>Frequently Asked Questions</h2>
-            {FAQS.map((item) => (
-              <details className="faq-item" key={item.q}>
-                <summary>{item.q}</summary>
-                <p>{item.a}</p>
-              </details>
-            ))}
+            <motion.h2
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.3 }}
+              variants={fadeUp}
+            >
+              Frequently Asked Questions
+            </motion.h2>
+            <FaqAccordion />
           </div>
         </section>
       </main>
@@ -344,6 +571,6 @@ export function App() {
           </div>
         </div>
       </footer>
-    </>
+    </MotionConfig>
   );
 }
