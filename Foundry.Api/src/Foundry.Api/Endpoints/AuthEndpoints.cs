@@ -16,7 +16,16 @@ public static class AuthEndpoints
     {
         parsed = null;
         if (string.IsNullOrWhiteSpace(rawUri)) return false;
-        if (!Uri.TryCreate(rawUri, UriKind.Absolute, out var uri)) return false;
+
+        // VS Code's Uri.parse/openExternal can double-encode query separators (e.g. %3F -> %253F).
+        var normalized = rawUri;
+        if (!normalized.Contains("://", StringComparison.Ordinal) ||
+            (!normalized.Contains('?') && normalized.Contains("%3F", StringComparison.OrdinalIgnoreCase)))
+        {
+            normalized = Uri.UnescapeDataString(normalized);
+        }
+
+        if (!Uri.TryCreate(normalized, UriKind.Absolute, out var uri)) return false;
         if (uri.Scheme != Uri.UriSchemeHttp || !uri.IsLoopback) return false;
         if (!string.Equals(uri.AbsolutePath, "/callback", StringComparison.Ordinal)) return false;
         parsed = uri;
@@ -35,7 +44,8 @@ public static class AuthEndpoints
             var clientId = config["GitHub:ClientId"]
                 ?? throw new InvalidOperationException("GitHub:ClientId is required.");
 
-            if (!string.IsNullOrEmpty(redirect_uri) && !IsAllowedExtensionUri(redirect_uri, out _))
+            Uri? normalizedRedirect = null;
+            if (!string.IsNullOrEmpty(redirect_uri) && !IsAllowedExtensionUri(redirect_uri, out normalizedRedirect))
                 return Results.BadRequest(new { error = "Invalid redirect_uri." });
 
             // Sign and time-limit the OAuth state (nonce + optional extension callback URI)
@@ -44,9 +54,9 @@ public static class AuthEndpoints
                 .CreateProtector(StateProtectorPurpose)
                 .ToTimeLimitedDataProtector();
 
-            var statePayload = string.IsNullOrEmpty(redirect_uri)
+            var statePayload = normalizedRedirect is null
                 ? Guid.NewGuid().ToString("N")
-                : $"{Guid.NewGuid():N}|{redirect_uri}";
+                : $"{Guid.NewGuid():N}|{normalizedRedirect}";
 
             var state = protector.Protect(statePayload, TimeSpan.FromMinutes(10));
 
@@ -193,9 +203,9 @@ public static class AuthEndpoints
             var jwt = jwtService.GenerateToken(authResult.UserId, authResult.GitHubUsername);
 
             // Redirect back to extension if a valid local callback URI was provided.
-            if (IsAllowedExtensionUri(extensionUri, out _))
+            if (IsAllowedExtensionUri(extensionUri, out var extUri))
             {
-                var callbackUrl = QueryHelpers.AddQueryString(extensionUri!, new Dictionary<string, string?>
+                var callbackUrl = QueryHelpers.AddQueryString(extUri!.ToString(), new Dictionary<string, string?>
                 {
                     ["token"] = jwt,
                     ["userId"] = authResult.UserId.ToString(),
