@@ -13,7 +13,6 @@ import {
   ExternalLink,
   Flame,
   GitCommitHorizontal,
-  Heart,
   Layers,
   Layout,
   Maximize2,
@@ -25,7 +24,6 @@ import {
   Workflow,
   Wrench,
   X,
-  Zap,
 } from "lucide-react";
 
 const MODULES = [
@@ -345,7 +343,6 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeShot, setActiveShot] = useState<(typeof SCREENSHOTS)[number] | null>(null);
   const vsixCmd = "code --install-extension dotnet-foundry-0.3.4.vsix";
-  const commitCmd = 'git commit -m "feat(domain): add Event entity"';
 
   useEffect(() => {
     if (!activeShot) return;
@@ -447,144 +444,57 @@ export function App() {
 
       <main id="top">
         <section className="hero">
-          <div className="hero-orb orb-indigo" aria-hidden="true" />
-          <div className="hero-orb orb-amber" aria-hidden="true" />
-
-          <div className="container hero-grid">
-            <motion.div
-              className="hero-copy"
-              initial="hidden"
-              animate="show"
-              variants={stagger}
+          <div className="container hero-minimal">
+            <motion.p
+              className="hero-eyebrow"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
             >
-              <motion.div variants={fadeUp} className="pill pill-amber">
-                <Zap size={13} /> VS Code Extension · v0.3.4 · .NET 10
-              </motion.div>
-              <motion.h1 variants={fadeUp}>
-                Learn full-stack <span className="gradient-text">.NET</span> by building a real project.
-              </motion.h1>
-              <motion.p variants={fadeUp} className="lead">
-                No endless videos. No copy-paste tutorials. Write real C# code right inside VS Code,
-                verify each step locally, commit with Conventional Commits, and keep your streak alive.
-              </motion.p>
-              <motion.div variants={fadeUp} className="cta-row">
-                <motion.a
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.97 }}
-                  className="btn btn-primary"
-                  href="#install"
-                >
-                  <Download size={16} /> Install Extension
-                </motion.a>
-                <motion.a
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.97 }}
-                  className="btn btn-secondary"
-                  href="https://github.com/coderold/Foundry/releases/latest"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Download .vsix
-                </motion.a>
-              </motion.div>
-              <motion.div variants={fadeUp} className="hero-badges">
-                <span className="pill pill-indigo">
-                  <Layers size={12} /> 10 Modules · 22 Lessons
-                </span>
-                <span className="pill pill-emerald">
-                  <CheckCircle2 size={12} /> 121 Local Checks
-                </span>
-                <span className="pill pill-amber">
-                  <Flame size={12} /> Streaks &amp; 3 Lives
-                </span>
-                <span className="pill pill-indigo">
-                  <Sparkles size={12} /> Ember Companion
-                </span>
-              </motion.div>
-            </motion.div>
-
-            <motion.div
-              className="preview-card"
-              aria-label=".NET Foundry sidebar preview"
-              initial={{ opacity: 0, y: 24, scale: 0.97 }}
-              animate={{ opacity: 1, y: [0, -6, 0], scale: 1 }}
-              transition={{
-                opacity: { duration: 0.5, ease: "easeOut" },
-                scale: { duration: 0.5, ease: "easeOut" },
-                y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 0.5 },
-              }}
+              v0.3.4 · VS Code Extension · .NET 10
+            </motion.p>
+            <motion.h1
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.05 }}
             >
-              <div className="preview-streak">
-                <span className="streak-chip">
-                  <Flame size={12} /> 7d
-                </span>
-                <span className="muted">streak</span>
-                <span className="lives" aria-label="3 lives remaining">
-                  <Heart size={13} fill="#f43f5e" color="#f43f5e" />
-                  <Heart size={13} fill="#f43f5e" color="#f43f5e" />
-                  <Heart size={13} fill="#f43f5e" color="#f43f5e" />
-                </span>
-                <span className="lib-chip" aria-hidden="true">
-                  <BookOpen size={13} />
-                </span>
-                <span className="prof-chip" aria-hidden="true">
-                  <User size={13} />
-                </span>
-              </div>
-              <div className="preview-strip">
-                {MODULES.map((m, i) => (
-                  <motion.span
-                    key={m.order}
-                    className={`seg${i < 4 ? " done" : i === 4 ? " active" : ""}`}
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={{ duration: 0.3, delay: 0.25 + i * 0.04 }}
-                  />
-                ))}
-              </div>
-              <div className="preview-body">
-                <div className="preview-crumb">
-                  <span className="crumb-link">Modules</span> /{" "}
-                  <span className="crumb-badge">M5</span> / Clean Architecture
-                </div>
-                <div className="preview-progress">
-                  <motion.span
-                    initial={{ width: "0%" }}
-                    animate={{ width: "66%" }}
-                    transition={{ duration: 0.9, delay: 0.5, ease: "easeOut" }}
-                  />
-                </div>
-                <h3>Create the Event domain entity</h3>
-                <p>
-                  Add an encapsulated <code>Event.Create(...)</code> factory method that validates
-                  capacity and start date before constructing the entity.
-                </p>
-                <div className="preview-tip">
-                  💡 Domain entities protect their own invariants — never expose public setters.
-                </div>
-                <motion.div
-                  className="preview-pass"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: 0.8 }}
-                >
-                  <div className="pass-title">
-                    <CheckCircle2 size={14} /> All checks passed!
-                  </div>
-                  <div className="pass-sub">Now commit your work:</div>
-                  <div className="commit-box">
-                    <code>{commitCmd}</code>
-                    <CopyButton text={commitCmd} />
-                  </div>
-                </motion.div>
-                <div className="preview-pet-row" aria-label="Ember companion preview">
-                  <span className="preview-pet-bubble">Nice work! Time to commit.</span>
-                  <span className="preview-pet-badge">
-                    <EmberSprite size={32} />
-                  </span>
-                </div>
-              </div>
+              Learn full-stack .NET by building a real project.
+            </motion.h1>
+            <motion.p
+              className="lead"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.1 }}
+            >
+              Write C# inside VS Code, verify each step locally, and build Evently commit by commit.
+            </motion.p>
+            <motion.div
+              className="cta-row"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.15 }}
+            >
+              <a className="btn btn-primary" href="#install">
+                <Download size={16} /> Install Extension
+              </a>
+              <a
+                className="btn btn-secondary"
+                href="https://github.com/coderold/Foundry/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download .vsix
+              </a>
             </motion.div>
+            <p className="hero-meta">
+              10 modules · 22 lessons · 58 steps · 121 local checks
+            </p>
+            <div className="hero-shot">
+              <img
+                src="/shot-modules.png"
+                alt=".NET Foundry running inside VS Code showing the 10-module Evently curriculum"
+              />
+            </div>
           </div>
         </section>
 
