@@ -904,29 +904,41 @@ You are going to create a repository on GitHub and push your local commits to it
         AddStep(db, m2l2.Id,
             "Create a GitHub repository",
             """
-## Create the repo with the GitHub CLI
+## Create your repository on GitHub
 
-If you have the GitHub CLI installed (`gh --version`), run:
+1. Go to [github.com/new](https://github.com/new)
+2. Name it **`Evently`**, choose **Public**, and leave README / `.gitignore` **unchecked** (you already have them locally)
+3. Click **Create repository**
+
+GitHub will show you a list of commands under **"…or push an existing repository from the command line"**. Run them in your **`Evently`** terminal (replace `<your-username>` with your GitHub username):
 
 ```bash
-gh repo create Evently --public --source=. --remote=origin --push
+git remote add origin https://github.com/<your-username>/Evently.git
+git branch -M main
+git push -u origin main
 ```
 
-This creates a public repo called `Evently` on your account, links it as the `origin` remote, and pushes your commits.
+**What each line does:**
+- `git remote add origin ...` — saves your GitHub URL under the nickname `origin`
+- `git branch -M main` — ensures your default branch is named `main` (not `master`)
+- `git push -u origin main` — uploads your commits and remembers `origin main` so future pushes are just `git push`
 
-**If you don't have the GitHub CLI:**
-1. Go to [github.com/new](https://github.com/new)
-2. Name it `Evently`, set Public, don't add README or .gitignore
-3. Click Create
-4. Copy the commands GitHub shows under "push an existing repository"
+> **Shortcut (GitHub CLI):** If you have `gh --version` installed, this one line does all of the above:
+> `gh repo create Evently --public --source=. --remote=origin --push`
 
-Confirm it worked:
+Confirm the remote is linked:
 
 ```bash
 git remote -v
 ```
 
 You should see `origin` pointing to your GitHub repo.
+
+### Build the habit: check GitHub in your browser
+Refresh your repository page on GitHub and confirm:
+- Your files (like `.gitignore` and `Evently.Console/`) are visible
+- The branch says **`main`**
+- Your latest commit message appears at the top of the file list
 """,
             1,
             requiresVerification: true,
@@ -956,7 +968,7 @@ git commit -m "chore(console): add project notes"
 git push
 ```
 
-Check your GitHub repository — you should see the new commit in the history.
+**Habit check:** Open your GitHub repository in the browser and refresh. Confirm your new commit message (`chore(console): add project notes`) and the updated `Program.cs` appear in the commit history — never assume a push worked until you see it there!
 
 > **origin** is the conventional name for your primary remote. When you clone a repository, Git names the source `origin` automatically.
 """,
