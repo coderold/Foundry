@@ -134,7 +134,7 @@ function IntroOverlay() {
 
   useEffect(() => {
     if (!visible) return;
-    const timer = window.setTimeout(() => setVisible(false), 450);
+    const timer = window.setTimeout(() => setVisible(false), 1150);
     return () => window.clearTimeout(timer);
   }, [visible]);
 
@@ -145,14 +145,14 @@ function IntroOverlay() {
           className="intro-overlay"
           aria-hidden="true"
           initial={{ y: 0, opacity: 1 }}
-          exit={{ y: "-100%", opacity: 0.96 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          exit={{ y: "-100%", opacity: 0.98 }}
+          transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
         >
           <motion.div
             className="intro-ember"
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
+            transition={{ duration: 0.45, ease: "easeOut" }}
           >
             <EmberSprite size={96} />
           </motion.div>
@@ -165,6 +165,7 @@ function IntroOverlay() {
 function WebEmberPet() {
   const [tipIdx, setTipIdx] = useState(0);
   const [bubbleOpen, setBubbleOpen] = useState(false);
+  const [hasFinished, setHasFinished] = useState(false);
 
   useEffect(() => {
     const curriculum = document.getElementById("curriculum");
@@ -188,10 +189,18 @@ function WebEmberPet() {
 
   function handlePetClick() {
     if (!bubbleOpen) {
+      if (hasFinished) setTipIdx(0);
       setBubbleOpen(true);
-    } else {
-      setTipIdx((i) => (i + 1) % PET_TIPS.length);
+      return;
     }
+
+    if (tipIdx >= PET_TIPS.length - 1) {
+      setHasFinished(true);
+      setBubbleOpen(false);
+      return;
+    }
+
+    setTipIdx((i) => i + 1);
   }
 
   return (
@@ -210,7 +219,10 @@ function WebEmberPet() {
               type="button"
               className="floating-pet-close"
               aria-label="Hide Ember message"
-              onClick={() => setBubbleOpen(false)}
+              onClick={() => {
+                if (tipIdx >= PET_TIPS.length - 1) setHasFinished(true);
+                setBubbleOpen(false);
+              }}
             >
               <X size={12} />
             </button>
@@ -219,7 +231,9 @@ function WebEmberPet() {
             </span>
             <p>{PET_TIPS[tipIdx]}</p>
             <span className="floating-pet-hint">
-              Click me for more ({tipIdx + 1}/{PET_TIPS.length})
+              {tipIdx >= PET_TIPS.length - 1
+                ? `Click me to close (${tipIdx + 1}/${PET_TIPS.length})`
+                : `Click me for more (${tipIdx + 1}/${PET_TIPS.length})`}
             </span>
           </motion.div>
         )}
@@ -234,7 +248,7 @@ function WebEmberPet() {
         aria-label={bubbleOpen ? "Next Ember message" : "Open Ember introduction"}
         title="Click Ember"
       >
-        <span className="floating-pet-pulse" aria-hidden="true" />
+        {!hasFinished && <span className="floating-pet-pulse" aria-hidden="true" />}
         <EmberSprite size={38} />
       </motion.button>
     </div>
