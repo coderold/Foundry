@@ -31,47 +31,61 @@ public static class CurriculumSeeder
         var mod0 = AddModule(db, curriculum.Id, "Before You Write Code", 1, isFree: true);
 
         var m0l1 = AddLesson(db, mod0.Id,
-            "Set Up Your Machine",
-            "Install the tools you need and confirm everything works.",
+            "Set Up Your Project & Tools",
+            "Create your Evently folder, open it in VS Code, and verify your tools.",
             """
 # Before You Write Code
 
-Before anything else, you need three things installed: Git, .NET, and Node.js (for the React module later). Let's confirm they're all there.
+Welcome to **.NET Foundry**! You're about to build **Evently** — a real full-stack event booking platform using .NET 10, PostgreSQL, Docker, and React.
 
-This module has no coding. It is pure setup. It takes about 15 minutes and you only do it once.
-
----
-
-Every step in Foundry runs in your **VS Code integrated terminal**. Open it with:
-
-```
-Ctrl + ` (backtick)
-```
-
-or from the menu: **Terminal → New Terminal**.
-
-You will see a prompt like `$` or `>`. Type commands there and press Enter.
+First, let's create a dedicated folder for your project, open it in VS Code, and make sure Git and .NET 10 are installed. This takes about 5–10 minutes and you only do it once.
 """,
             1);
 
         AddStep(db, m0l1.Id,
-            "Open the terminal",
+            "Create your Evently folder",
+            """
+## Create and open your project folder
+
+Before running any commands, give your project its own home:
+
+1. Create a new empty folder called **`Evently`** anywhere you keep code (for example, `Desktop/Evently` or `Projects/Evently`).
+2. In VS Code, click **File → Open Folder...** (Mac: **File → Open...**) and select your new **`Evently`** folder.
+3. Reopen the **.NET Foundry** panel in the Activity Bar.
+
+> **Prefer the terminal?** You can also run:
+> ```bash
+> mkdir Evently
+> cd Evently
+> code .
+> ```
+
+Every file you create and every check Foundry runs will live inside this **`Evently`** folder.
+
+> **Convention:** .NET project folders use PascalCase — `Evently`, not `evently` or `evently-app`.
+""",
+            1,
+            requiresVerification: false,
+            tip: "If VS Code asks 'Do you trust the authors of the files in this folder?', click 'Yes, I trust the authors'");
+
+        AddStep(db, m0l1.Id,
+            "Open the integrated terminal",
             """
 ## Open the VS Code terminal
 
-Press **Ctrl + `** (the backtick key, below Escape) to open the integrated terminal.
+Press **Ctrl + `** (the backtick key, below Escape) — or click **Terminal → New Terminal** from the top menu.
 
-You should see a prompt. Type this and press Enter:
+Type this and press Enter:
 
 ```bash
-echo "terminal works"
+echo "ready"
 ```
 
-You should see `terminal works` printed back. If you do, the terminal is ready.
+You should see `ready` printed back, and your prompt should show you're inside the **`Evently`** folder.
 
-> **Why the integrated terminal?** Foundry verifies your work by reading files and running commands in your workspace. The integrated terminal runs in the right folder automatically.
+> **Why the integrated terminal?** It automatically opens inside your workspace folder so every command runs in the right place.
 """,
-            1,
+            2,
             requiresVerification: false,
             tip: "On Mac, use Ctrl + ` or Cmd + J");
 
@@ -80,57 +94,56 @@ You should see `terminal works` printed back. If you do, the terminal is ready.
             """
 ## Check Git
 
-Run this command:
+Run this in your terminal:
 
 ```bash
 git --version
 ```
 
-You should see something like `git version 2.45.0`. The exact version doesn't matter — anything 2.30+ is fine.
+You should see something like `git version 2.45.0` (anything 2.30+ works).
 
-**If you get "command not found"**, download Git from [git-scm.com](https://git-scm.com) and restart VS Code.
+**Not installed?** Download Git from [git-scm.com](https://git-scm.com), install it, and restart VS Code.
 """,
-            2,
+            3,
             requiresVerification: true,
-            tip: "Git comes pre-installed on Mac and most Linux distros",
-            suggestedCommitMessage: "",
-            commitMessagePattern: "",
-            commitMessageExplanation: "",
+            tip: "Git comes pre-installed on macOS and most Linux distributions",
             checks: new[] {
                 Check(VerificationCheckType.CommandSucceeds, """{"command":"git --version"}""")
             });
 
         AddStep(db, m0l1.Id,
-            "Verify .NET is installed",
+            "Verify .NET 10 is installed",
             """
-## Check .NET
+## Check .NET 10 SDK
 
-Run this:
+Run this in your terminal:
 
 ```bash
 dotnet --version
 ```
 
-You should see `10.0.x`. If you see an older version or "command not found", download .NET 10 from [dot.net](https://dotnet.microsoft.com/download).
+You should see `10.0.x`.
 
-> **.NET** is the runtime and SDK that runs your C# code. The SDK includes the compiler, the `dotnet` CLI, and project templates.
+**Older version or not found?** Download the **.NET 10 SDK** from [dot.net](https://dotnet.microsoft.com/download), install it, and restart VS Code.
+
+> **What is the .NET SDK?** It includes the C# compiler, the `dotnet` CLI, runtime, and project templates.
 """,
-            3,
+            4,
             requiresVerification: true,
-            tip: "You need .NET 10 or later",
+            tip: "Make sure you install the SDK (not just the runtime)",
             checks: new[] {
                 Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet --version"}""")
             });
 
         var m0l2 = AddLesson(db, mod0.Id,
             "Configure Git",
-            "Tell Git who you are. Every commit you make will be signed with this identity.",
+            "Tell Git who you are so every commit is attributed to your profile.",
             """
 # Configure Git
 
 Git attaches your name and email to every commit you make. This is how teammates (and future-you) know who changed what and when.
 
-You only need to do this once. The settings are saved globally on your machine.
+You only need to do this once — these settings are saved globally on your machine.
 """,
             2);
 
@@ -155,7 +168,7 @@ You should see your name printed back.
 """,
             1,
             requiresVerification: true,
-            tip: "Use your real name — this appears in commit history",
+            tip: "Use your real name — this appears in your commit history",
             checks: new[] {
                 Check(VerificationCheckType.CommandSucceeds, """{"command":"git config --global user.name"}""")
             });
@@ -165,13 +178,13 @@ You should see your name printed back.
             """
 ## Set your Git email
 
-Use the same email as your GitHub account:
+Use the same email address as your GitHub account:
 
 ```bash
 git config --global user.email "you@example.com"
 ```
 
-Confirm:
+Confirm it was saved:
 
 ```bash
 git config --global user.email
@@ -179,56 +192,27 @@ git config --global user.email
 """,
             2,
             requiresVerification: true,
-            tip: "Use the same email as your GitHub account so commits link to your profile",
+            tip: "Matching your GitHub email links your commits to your GitHub profile",
             checks: new[] {
                 Check(VerificationCheckType.CommandSucceeds, """{"command":"git config --global user.email"}""")
             });
 
         var m0l3 = AddLesson(db, mod0.Id,
-            "Create Your Project Repository",
-            "Create the folder structure and initialize a Git repository.",
+            "Initialize Your Repository",
+            "Turn your Evently folder into a Git repository with a .gitignore.",
             """
-# Create Your Project Repository
+# Initialize Your Repository
 
-Every project lives in a **repository** — a folder that Git is tracking. When you run `git init`, Git creates a hidden `.git` folder inside your project. That folder stores the entire history of every change you ever make.
-
-You are about to create the repository where you will build Evently.
+Every project lives in a **repository** — a folder tracked by Git. When you run `git init`, Git creates a hidden `.git` folder inside **`Evently`** that stores the complete history of every change you make.
 """,
             3);
 
         AddStep(db, m0l3.Id,
-            "Create the project folder",
+            "Initialize Git",
             """
-## Create and open your project folder
+## Turn Evently into a Git repository
 
-Run these commands one at a time:
-
-```bash
-mkdir Evently
-cd Evently
-```
-
-Then open this folder in VS Code:
-
-```bash
-code .
-```
-
-VS Code will reload with `Evently` as the workspace. The terminal prompt should now show you're inside the `Evently` folder.
-
-> **Convention:** project folders use PascalCase in .NET — `Evently`, not `evently` or `evently-app`.
-""",
-            1,
-            requiresVerification: true,
-            tip: "If 'code .' doesn't work, open VS Code manually and use File → Open Folder",
-            checks: new[] {
-                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet --version"}""")
-            });
-
-        AddStep(db, m0l3.Id,
-            "Initialize the Git repository",
-            """
-## Run git init
+Make sure your terminal is inside your **`Evently`** folder, then run:
 
 ```bash
 git init
@@ -236,19 +220,17 @@ git init
 
 You should see: `Initialized empty Git repository in .../Evently/.git/`
 
-Now check the status:
+Check the status:
 
 ```bash
 git status
 ```
 
-Output: `On branch main` (or `master`) — `nothing to commit`.
-
-Your repository exists. It is empty, but it's tracking this folder. Every file you create from now on can be added to Git history.
+You should see `On branch main` (or `master`) and `No commits yet`.
 """,
-            2,
+            1,
             requiresVerification: true,
-            tip: "git init creates the .git folder — never delete or modify it manually",
+            tip: "git init creates the hidden .git folder — never delete or edit it manually",
             checks: new[] {
                 Check(VerificationCheckType.CommandSucceeds, """{"command":"git status"}""")
             });
@@ -258,26 +240,20 @@ Your repository exists. It is empty, but it's tracking this folder. Every file y
             """
 ## Create a .gitignore file
 
-A `.gitignore` tells Git which files to never track. For .NET projects, we ignore:
-- `bin/` and `obj/` — compiled output, regenerated on every build
-- `.env` files — secrets, never commit these
-- `.vs/` — VS Code/Visual Studio metadata
+A `.gitignore` tells Git which files to skip so your repository stays clean. For .NET projects, we ignore:
+- `bin/` and `obj/` — compiled output, regenerated every time you build
+- `.env` files — secrets (never commit these)
+- `.vs/` — editor metadata
 
-Create the file:
+Generate a complete .NET `.gitignore` inside **`Evently`**:
 
 ```bash
 dotnet new gitignore
 ```
 
-This generates a `.gitignore` pre-populated with all the right patterns for .NET.
-
-Check it was created:
-
-```bash
-ls -la | grep gitignore
-```
+You should now see `.gitignore` appear in your VS Code Explorer sidebar.
 """,
-            3,
+            2,
             requiresVerification: true,
             tip: "Always create .gitignore before your first commit",
             suggestedCommitMessage: "chore: initialize repository",
