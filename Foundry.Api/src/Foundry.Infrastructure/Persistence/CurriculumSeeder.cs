@@ -252,13 +252,12 @@ dotnet new gitignore
 ```
 
 You should now see `.gitignore` appear in your VS Code Explorer sidebar.
+
+> **Next up:** We'll learn Git commits properly in **Module 2**, so don't worry about committing yet — just click **Check my work**!
 """,
             2,
             requiresVerification: true,
             tip: "Always create .gitignore before your first commit",
-            suggestedCommitMessage: "chore: initialize repository",
-            commitMessagePattern: @"^chore:",
-            commitMessageExplanation: "`chore` is for setup and maintenance that doesn't add business value. No scope needed here — this is a repo-level change.",
             checks: new[] {
                 Check(VerificationCheckType.FileExists, """{"path":".gitignore"}"""),
                 Check(VerificationCheckType.CommandSucceeds, """{"command":"git status"}""")
@@ -1055,7 +1054,7 @@ Run it:
 dotnet run --project src/Evently.Api
 ```
 
-Open a browser and go to `http://localhost:5000/events`. You should see JSON.
+Look at the `Now listening on: http://localhost:XXXX` line printed in your terminal (the port number is randomized per project in `launchSettings.json`). Open that URL with `/events` at the end (e.g. `http://localhost:5234/events`). You should see JSON.
 
 ---
 
@@ -1574,10 +1573,34 @@ First, add a reference from `Evently.Api` to `Evently.Infrastructure`:
 dotnet add src/Evently.Api reference src/Evently.Infrastructure
 ```
 
-Then run the migration:
+Create `src/Evently.Infrastructure/Persistence/AppDbContextFactory.cs` so the `dotnet ef` CLI knows how to connect at design time:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace Evently.Infrastructure.Persistence;
+
+public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
+{
+    public AppDbContext CreateDbContext(string[] args)
+    {
+        var conn = Environment.GetEnvironmentVariable("EVENTLY_DB")
+            ?? throw new InvalidOperationException("Set the EVENTLY_DB environment variable first.");
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(conn).Options;
+        return new AppDbContext(options);
+    }
+}
+```
+
+Set `EVENTLY_DB` and run the migration:
 
 ```bash
+# macOS / Linux / Git Bash
 export EVENTLY_DB="Host=localhost;Port=5432;Database=evently;Username=evently;Password=evently"
+
+# Windows PowerShell
+$env:EVENTLY_DB="Host=localhost;Port=5432;Database=evently;Username=evently;Password=evently"
 
 dotnet ef migrations add InitialSchema \
   --project src/Evently.Infrastructure \
@@ -1687,9 +1710,24 @@ dotnet add src/Evently.Api reference src/Evently.Application
             """
 ## Your first command
 
-Create `src/Evently.Application/Events/CreateEventCommand.cs`:
+First, define `IAppDbContext` in `src/Evently.Application/Common/IAppDbContext.cs` (so Application never depends on Infrastructure directly):
 
-First, define `IAppDbContext` in `src/Evently.Application/Common/IAppDbContext.cs` (so Application never depends on Infrastructure directly), then create `src/Evently.Application/Events/CreateEventCommand.cs`:
+```csharp
+using Evently.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Evently.Application.Common;
+
+public interface IAppDbContext
+{
+    DbSet<Event> Events { get; }
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}
+```
+
+*(Have `AppDbContext` in `Evently.Infrastructure` implement `: IAppDbContext`.)*
+
+Then create `src/Evently.Application/Events/CreateEventCommand.cs`:
 
 ```csharp
 using Evently.Application.Common;
@@ -1865,6 +1903,8 @@ Add the package:
 ```bash
 dotnet add src/Evently.Domain package BCrypt.Net-Next
 ```
+
+> **Architecture note:** In strict Clean Architecture, you'd put password hashing behind an `IPasswordHasher` interface in `Application` and implement it with BCrypt in `Infrastructure`. Keeping it in `User` here is a deliberate simplification while you learn JWT auth.
 
 Create `src/Evently.Domain/Entities/User.cs`:
 
@@ -2258,6 +2298,14 @@ That is enough to demonstrate the full browser → API → database loop.
 
 Vite is the modern way to scaffold React projects — fast, minimal configuration.
 
+First, make sure **Node.js 20+** is installed:
+
+```bash
+node --version
+```
+
+*(If not installed, download the LTS version from [nodejs.org](https://nodejs.org) and restart VS Code.)*
+
 From your `Evently` folder:
 
 ```bash
@@ -2371,12 +2419,7 @@ Start both the API and the React dev server and confirm you see events in the br
             """
 ## Login form and JWT storage
 
-Install React Router:
-
-```bash
-cd evently-web
-npm install react-router-dom
-```
+> **Before running these calls:** Make sure you've wired `POST /auth/login` and `POST /events/{id}/register` endpoints in `Evently.Api/Program.cs` (calling `LoginCommand` and your registration handler).
 
 Add a login form to `App.tsx`:
 
