@@ -31,13 +31,13 @@ import {
 const MODULES = [
   { order: 1, title: "Before You Write Code", sub: "Tooling & Git setup", color: "#6366f1", icon: Wrench },
   { order: 2, title: "C# Fundamentals", sub: "Types, OOP & LINQ", color: "#8b5cf6", icon: Code2 },
-  { order: 3, title: "Git Workflow", sub: "Commits, remotes & history", color: "#0ea5e9", icon: GitCommitHorizontal },
+  { order: 3, title: "Git Workflow", sub: "Commits, branches, PRs & GitHub", color: "#0ea5e9", icon: GitCommitHorizontal },
   { order: 4, title: "ASP.NET Core Basics", sub: "Minimal APIs & HTTP", color: "#10b981", icon: Terminal },
-  { order: 5, title: "Clean Architecture", sub: "Domain layer & invariants", color: "#f59e0b", icon: Layers },
-  { order: 6, title: "EF Core + PostgreSQL", sub: "DbContext & migrations", color: "#ec4899", icon: Database },
-  { order: 7, title: "Application & CQRS", sub: "MediatR & FluentValidation", color: "#14b8a6", icon: Workflow },
-  { order: 8, title: "Authentication (JWT)", sub: "Login & protected routes", color: "#f97316", icon: ShieldCheck },
-  { order: 9, title: "Docker", sub: "Containerize your API", color: "#3b82f6", icon: Container },
+  { order: 5, title: "Clean Architecture", sub: "Domain layer & xUnit tests", color: "#f59e0b", icon: Layers },
+  { order: 6, title: "EF Core + PostgreSQL", sub: "DbContext, configs & queries", color: "#ec4899", icon: Database },
+  { order: 7, title: "Application & CQRS", sub: "MediatR, DTOs & ProblemDetails", color: "#14b8a6", icon: Workflow },
+  { order: 8, title: "Authentication (JWT)", sub: "Login, roles & policies", color: "#f97316", icon: ShieldCheck },
+  { order: 9, title: "Docker & CI", sub: "Containers & GitHub Actions", color: "#3b82f6", icon: Container },
   { order: 10, title: "React Frontend", sub: "Connect UI to your API", color: "#a855f7", icon: Layout },
 ];
 
@@ -270,10 +270,10 @@ export function App() {
               </motion.div>
               <motion.div variants={fadeUp} className="hero-badges">
                 <span className="pill pill-indigo">
-                  <Layers size={12} /> 10 Modules
+                  <Layers size={12} /> 10 Modules · 22 Lessons
                 </span>
                 <span className="pill pill-emerald">
-                  <CheckCircle2 size={12} /> Local Verification
+                  <CheckCircle2 size={12} /> 121 Local Checks
                 </span>
                 <span className="pill pill-amber">
                   <Flame size={12} /> Streaks &amp; 3 Lives
@@ -492,7 +492,8 @@ export function App() {
             >
               <h2>The Evently Curriculum</h2>
               <p className="section-lead">
-                10 progressive modules taking you from a fresh machine to a real full-stack .NET application.
+                10 progressive modules · 22 lessons · 58 hands-on steps · 20 quizzes — taking you
+                from a fresh machine to a tested, containerized full-stack .NET app with CI.
               </p>
             </motion.div>
             <motion.div
