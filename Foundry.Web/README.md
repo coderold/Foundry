@@ -13,14 +13,14 @@ npm run build     # Production build -> dist/
 npm run preview   # Preview production build
 ```
 
-## Adding Screenshots
+## Assets
 
-Drop your VS Code captures into `Foundry.Web/public/`:
-- `shot-step.png`
-- `shot-modules.png`
-- `shot-quiz.png`
-
-And replace the `.shot-slot` placeholders in `src/App.tsx` with `<img src="/shot-step.png" alt="..." />`.
+Static assets live in `Foundry.Web/public/`:
+- `logo.png` — App icon & favicon
+- `og-image.png` — Open Graph social preview card
+- `shot-step.png` — Step narrator & local checks screenshot
+- `shot-modules.png` — Module roadmap & streak bar screenshot
+- `shot-quiz.png` — Quick-check quiz screenshot
 
 ## Deploying
 
