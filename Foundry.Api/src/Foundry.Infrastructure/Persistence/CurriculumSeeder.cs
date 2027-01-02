@@ -1032,6 +1032,114 @@ git push
              "`origin` is just a name — a shorthand for the URL of your remote repository. When you clone a repo, Git automatically names the source `origin`."),
         });
 
+        var m2l3 = AddLesson(db, mod2.Id,
+            "Branches & Pull Requests",
+            "Work safely on a feature branch, open a Pull Request, and merge it into main.",
+            """
+# Branches & Pull Requests
+
+In real teams, you rarely commit straight to `main`. Instead, you create a **branch** — a lightweight copy of your code where you can build and test changes safely without breaking what already works.
+
+When the branch is ready, you open a **Pull Request (PR)** on GitHub to review and merge your work back into `main`.
+""",
+            3);
+
+        AddStep(db, m2l3.Id,
+            "Create a feature branch",
+            """
+## Create and switch to a new branch
+
+From your **`Evently`** folder, create a branch called `docs/readme`:
+
+```bash
+git checkout -b docs/readme
+```
+
+> **What does `checkout -b` do?** It creates a brand-new branch and switches you onto it in one command. (`git branch` lists all your branches; the `*` marks the one you're currently on.)
+
+Check your current branch:
+
+```bash
+git branch
+```
+""",
+            1,
+            requiresVerification: true,
+            tip: "Use descriptive branch names like feat/events, fix/auth, or docs/readme",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git branch"}""")
+            });
+
+        AddStep(db, m2l3.Id,
+            "Add a README and commit on your branch",
+            """
+## Create README.md on your branch
+
+Create `README.md` in the root of **`Evently`**:
+
+```markdown
+# Evently
+
+A full-stack event booking platform built with .NET 10, PostgreSQL, Docker, and React.
+```
+
+Stage and commit it on your `docs/readme` branch:
+
+```bash
+git add README.md
+git commit -m "docs: add Evently README"
+```
+
+> **Notice:** `main` hasn't changed at all yet — your new commit lives *only* on `docs/readme`.
+""",
+            2,
+            requiresVerification: true,
+            tip: "Staging a specific file (`git add README.md`) gives you fine-grained control over each commit",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"README.md"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"README.md","pattern":"Evently"}""")
+            });
+
+        AddStep(db, m2l3.Id,
+            "Push your branch and open a PR",
+            """
+## Push the branch to GitHub
+
+```bash
+git push -u origin docs/readme
+```
+
+Now open your GitHub repo in the browser:
+1. Click the **Compare & pull request** banner GitHub shows
+2. Review your diff, click **Create pull request**, then click **Merge pull request**
+3. Back in your terminal, switch back to `main` and pull the merged change:
+
+```bash
+git checkout main
+git pull
+```
+
+**Habit check:** Refresh your GitHub repo page — `README.md` is now on `main`!
+""",
+            3,
+            requiresVerification: true,
+            tip: "`git pull` downloads and merges the latest changes from GitHub into your local branch",
+            checks: new[] {
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"git status"}""")
+            });
+
+        AddQuiz(db, m2l3.Id, new[]
+        {
+            ("Why do teams use feature branches instead of committing straight to `main`?",
+             new[] { "To isolate work in progress and keep `main` stable", "Branches make code compile faster", "GitHub blocks pushes to `main` by default", "Commits on `main` cannot have messages" },
+             0,
+             "Branches let you experiment and build features safely without breaking the working code on `main`. Pull Requests let you review changes before merging."),
+            ("What does `git pull` do?",
+             new[] { "Deletes your local branch", "Creates a new Pull Request", "Uploads your local commits", "Fetches and merges the latest commits from the remote repository" },
+             3,
+             "`git pull` syncs your local branch with the latest commits on GitHub — essential after merging a Pull Request in the browser."),
+        });
+
         // ── Module 3: ASP.NET Core Basics ─────────────────────────────────────
         var mod3 = AddModule(db, curriculum.Id, "ASP.NET Core Basics", 4, isFree: true);
 
@@ -1521,6 +1629,107 @@ dotnet build src/Evently.Domain
              "With typed exceptions, the API layer can catch EventFullException and return 409 Conflict, while catching EventNotFoundException and returning 404 Not Found — different responses for different failures."),
         });
 
+        var m4l2 = AddLesson(db, mod4.Id,
+            "Unit Testing Your Domain",
+            "Write fast, reliable xUnit tests that prove your Event business rules work.",
+            """
+# Unit Testing Your Domain
+
+One huge payoff of Clean Architecture is **easy testing**. Because `Evently.Domain` has zero database or HTTP dependencies, you can test your business rules in milliseconds with **xUnit** — .NET's most popular unit testing framework.
+
+Every test follows the **Arrange → Act → Assert** pattern:
+1. **Arrange** — set up the data you need
+2. **Act** — run the method you're testing
+3. **Assert** — verify the result matches what you expect
+""",
+            2);
+
+        AddStep(db, m4l2.Id,
+            "Create Evently.Domain.Tests",
+            """
+## Create the xUnit test project
+
+From your **`Evently`** folder:
+
+```bash
+mkdir tests
+dotnet new xunit -n Evently.Domain.Tests -o tests/Evently.Domain.Tests
+dotnet add tests/Evently.Domain.Tests reference src/Evently.Domain
+```
+
+> **Why a separate `tests/` folder?** Keeping tests beside `src/` (not inside it) guarantees test packages never ship in your production API.
+
+Verify it builds:
+
+```bash
+dotnet build tests/Evently.Domain.Tests
+```
+""",
+            1,
+            requiresVerification: true,
+            tip: "Convention: mirror your project name with `.Tests` (Evently.Domain → Evently.Domain.Tests)",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"tests/Evently.Domain.Tests/Evently.Domain.Tests.csproj"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build tests/Evently.Domain.Tests"}""")
+            });
+
+        AddStep(db, m4l2.Id,
+            "Write Event domain tests",
+            """
+## Test capacity enforcement with xUnit
+
+Create `tests/Evently.Domain.Tests/EventTests.cs`:
+
+```csharp
+using Evently.Domain.Entities;
+using Evently.Domain.Exceptions;
+
+namespace Evently.Domain.Tests;
+
+public class EventTests
+{
+    [Fact]
+    public void Register_WhenFull_ThrowsEventFullException()
+    {
+        // Arrange
+        var ev = Event.Create("Mini Conf", "Small room", DateTime.UtcNow.AddDays(7), capacity: 1);
+        ev.Register(Guid.NewGuid());
+
+        // Act & Assert
+        Assert.Throws<EventFullException>(() => ev.Register(Guid.NewGuid()));
+    }
+}
+```
+
+> **What is `[Fact]`?** It's an xUnit **attribute** that marks a method as a test case so `dotnet test` discovers and runs it automatically.
+
+Run your test suite:
+
+```bash
+dotnet test tests/Evently.Domain.Tests
+```
+""",
+            2,
+            requiresVerification: true,
+            tip: "Name tests clearly: Method_Scenario_ExpectedOutcome",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"tests/Evently.Domain.Tests/EventTests.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"tests/Evently.Domain.Tests/EventTests.cs","pattern":"\\[Fact\\]"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet test tests/Evently.Domain.Tests"}""")
+            });
+
+        AddQuiz(db, m4l2.Id, new[]
+        {
+            ("In xUnit, what does the `[Fact]` attribute do?",
+             new[] { "Marks a method as a standalone test case for `dotnet test`", "Runs the method on app startup", "Skips the method during compilation", "Exposes the method as an HTTP endpoint" },
+             0,
+             "`[Fact]` tells xUnit's test runner to execute that method as a test case and report pass/fail."),
+            ("What are the three phases of a unit test?",
+             new[] { "Build, Deploy, Monitor", "Create, Update, Delete", "Parse, Compile, Run", "Arrange, Act, Assert" },
+             3,
+             "Arrange sets up test inputs, Act executes the behavior under test, and Assert verifies the expected outcome or exception."),
+        });
+
         // ── Module 5: EF Core + PostgreSQL ────────────────────────────────────
         var mod5 = AddModule(db, curriculum.Id, "EF Core + PostgreSQL", 6, isFree: false);
 
@@ -1739,6 +1948,108 @@ The tables now exist in Postgres.
              new[] { "They are too large to regenerate", "They define the database schema history and other developers need them to set up their local databases", "EF Core requires them in source control", "They contain database credentials" },
              1,
              "Migration files are your database changelog. Any developer cloning the repo runs `dotnet ef database update` and gets an identical database. Without committed migrations, every developer would need to manually recreate the schema."),
+        });
+
+        var m5l2 = AddLesson(db, mod5.Id,
+            "Entity Configurations & Fast Queries",
+            "Keep schema rules clean with IEntityTypeConfiguration and speed up reads with AsNoTracking.",
+            """
+# Entity Configurations & Fast Queries
+
+Putting all table constraints inside `AppDbContext.OnModelCreating` gets messy fast. EF Core lets you put each entity's schema rules into its own **`IEntityTypeConfiguration<T>`** class — one file per table.
+
+For read-only queries, adding **`.AsNoTracking()`** tells EF Core not to track objects for changes, making reads faster and using less memory.
+""",
+            2);
+
+        AddStep(db, m5l2.Id,
+            "Add EventConfiguration",
+            """
+## Separate schema rules per entity
+
+Create `src/Evently.Infrastructure/Persistence/Configurations/EventConfiguration.cs`:
+
+```csharp
+using Evently.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Evently.Infrastructure.Persistence.Configurations;
+
+public sealed class EventConfiguration : IEntityTypeConfiguration<Event>
+{
+    public void Configure(EntityTypeBuilder<Event> builder)
+    {
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.Description).HasMaxLength(2000);
+        builder.HasIndex(e => e.StartsAt);
+    }
+}
+```
+
+> **What does `HasIndex` do?** It creates a database index on `StartsAt` so sorting or filtering upcoming events stays fast even with millions of rows.
+
+In `AppDbContext.OnModelCreating`, auto-load every configuration class in one line:
+
+```csharp
+modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+```
+""",
+            1,
+            requiresVerification: true,
+            tip: "One configuration class per entity keeps AppDbContext tiny even on large projects",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Infrastructure/Persistence/Configurations/EventConfiguration.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Infrastructure/Persistence/Configurations/EventConfiguration.cs","pattern":"IEntityTypeConfiguration<Event>"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Infrastructure"}""")
+            });
+
+        AddStep(db, m5l2.Id,
+            "Write a read-only query with AsNoTracking",
+            """
+## Why `AsNoTracking()` matters
+
+When EF Core loads an entity, it normally stores a hidden snapshot so it can detect edits when you call `SaveChangesAsync()`. For `GET` endpoints that only *read* data, that snapshot is wasted work.
+
+Add a quick query helper in `src/Evently.Infrastructure/Persistence/EventQueries.cs`:
+
+```csharp
+using Evently.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Evently.Infrastructure.Persistence;
+
+public sealed class EventQueries(AppDbContext db)
+{
+    public Task<List<Event>> GetUpcomingAsync(CancellationToken ct = default) =>
+        db.Events
+            .AsNoTracking()
+            .Where(e => e.StartsAt >= DateTime.UtcNow)
+            .OrderBy(e => e.StartsAt)
+            .ToListAsync(ct);
+}
+```
+""",
+            2,
+            requiresVerification: true,
+            tip: "Use AsNoTracking() on read-only queries; omit it when you plan to update and save the entity",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Infrastructure/Persistence/EventQueries.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Infrastructure/Persistence/EventQueries.cs","pattern":"AsNoTracking"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Infrastructure"}""")
+            });
+
+        AddQuiz(db, m5l2.Id, new[]
+        {
+            ("When should you use `.AsNoTracking()` in EF Core?",
+             new[] { "On read-only queries where you won't modify the returned entities", "Before every `SaveChangesAsync()` call", "Only when deleting rows", "Only during migrations" },
+             0,
+             "`.AsNoTracking()` skips change-tracker snapshots, reducing memory and CPU overhead for read-only queries."),
+            ("Why add `builder.HasIndex(e => e.StartsAt)`?",
+             new[] { "To encrypt the `StartsAt` column", "To store dates in UTC automatically", "To speed up filtering and sorting queries on `StartsAt`", "To prevent null values" },
+             2,
+             "Database indexes work like a book's index — Postgres can jump straight to matching rows instead of scanning the entire table."),
         });
 
         // ── Module 6: Application Layer + CQRS ───────────────────────────────
@@ -1968,6 +2279,116 @@ dotnet build src/Evently.Application
              new[] { "Validates the database connection", "Runs FluentValidation validators before the command handler executes", "Validates HTTP request headers", "Checks JWT tokens" },
              1,
              "The ValidationBehavior is a MediatR pipeline behavior — it intercepts every request before the handler runs. If validation fails, it throws a ValidationException and the handler never executes."),
+        });
+
+        var m6l2 = AddLesson(db, mod6.Id,
+            "Queries & Global Error Handling",
+            "Build the read side of CQRS with DTOs and return clean ProblemDetails errors.",
+            """
+# Queries & Global Error Handling
+
+In Module 7 Lesson 1 you wrote a **Command** (`CreateEventCommand`). Now let's build a **Query** (`GetEventsQuery`) that returns a lightweight **DTO** (Data Transfer Object) — never exposing internal database entities directly to clients.
+
+We'll also add a global **`IExceptionHandler`** so unexpected errors return clean RFC 7807 **`ProblemDetails`** JSON instead of raw stack traces.
+""",
+            2);
+
+        AddStep(db, m6l2.Id,
+            "Add GetEventsQuery with a DTO",
+            """
+## Separate reads with a DTO
+
+> **What is a DTO?** A simple `record` shaped specifically for API responses — you only send the fields the client actually needs.
+
+Create `src/Evently.Application/Events/GetEventsQuery.cs`:
+
+```csharp
+using Evently.Application.Common;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace Evently.Application.Events;
+
+public record EventDto(Guid Id, string Name, DateTime StartsAt, int Capacity);
+
+public record GetEventsQuery : IRequest<IReadOnlyList<EventDto>>;
+
+public sealed class GetEventsQueryHandler(IAppDbContext db)
+    : IRequestHandler<GetEventsQuery, IReadOnlyList<EventDto>>
+{
+    public async Task<IReadOnlyList<EventDto>> Handle(GetEventsQuery request, CancellationToken ct) =>
+        await db.Events
+            .AsNoTracking()
+            .OrderBy(e => e.StartsAt)
+            .Select(e => new EventDto(e.Id, e.Name, e.StartsAt, e.Capacity))
+            .ToListAsync(ct);
+}
+```
+""",
+            1,
+            requiresVerification: true,
+            tip: "Projecting straight into a DTO with `.Select(...)` makes SQL fetch only the columns you need",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Application/Events/GetEventsQuery.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Application/Events/GetEventsQuery.cs","pattern":"EventDto"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Application"}""")
+            });
+
+        AddStep(db, m6l2.Id,
+            "Add global ProblemDetails error handling",
+            """
+## Never leak stack traces to clients
+
+Create `src/Evently.Api/GlobalExceptionHandler.cs`:
+
+```csharp
+using FluentValidation;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Evently.Api;
+
+public sealed class GlobalExceptionHandler : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext httpContext,
+        Exception exception,
+        CancellationToken ct)
+    {
+        var (status, title) = exception switch
+        {
+            ValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
+            _ => (StatusCodes.Status500InternalServerError, "Server error"),
+        };
+
+        httpContext.Response.StatusCode = status;
+        await httpContext.Response.WriteAsJsonAsync(
+            new ProblemDetails { Status = status, Title = title }, ct);
+        return true;
+    }
+}
+```
+
+> **What is `ProblemDetails`?** An internet standard (RFC 7807) JSON format for HTTP API errors (`status`, `title`, `detail`) so every client knows what to expect.
+""",
+            2,
+            requiresVerification: true,
+            tip: "Register it in Program.cs with `builder.Services.AddExceptionHandler<GlobalExceptionHandler>()` and `app.UseExceptionHandler()`",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Api/GlobalExceptionHandler.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/GlobalExceptionHandler.cs","pattern":"IExceptionHandler"}""")
+            });
+
+        AddQuiz(db, m6l2.Id, new[]
+        {
+            ("Why return a DTO instead of your domain entity from a `GET` endpoint?",
+             new[] { "DTOs cannot be serialized to JSON", "DTOs let you expose only the exact fields clients need without leaking internals", "EF Core forbids returning entities", "DTOs automatically create database indexes" },
+             1,
+             "DTOs decouple your public API contract from your internal domain model and help avoid over-fetching or leaking sensitive fields."),
+            ("What does `ProblemDetails` standardize?",
+             new[] { "JWT signing keys", "Database connection strings", "Container image tags", "Structured JSON error responses across HTTP APIs" },
+             3,
+             "`ProblemDetails` (RFC 7807) gives APIs a consistent error payload format (`status`, `title`, `detail`)."),
         });
 
         // ── Module 7: Authentication ──────────────────────────────────────────
@@ -2218,6 +2639,92 @@ Add `Jwt:Secret` to `appsettings.Development.json`:
              "Authentication (who are you?) must run before authorization (are you allowed?). Without knowing who the user is, the authorization middleware cannot check their permissions."),
         });
 
+        var m7l2 = AddLesson(db, mod7.Id,
+            "Roles & Authorization Policies",
+            "Control *who* can create events vs who can register using JWT role claims.",
+            """
+# Roles & Authorization Policies
+
+**Authentication** answers *who are you?*. **Authorization** answers *what are you allowed to do?*.
+
+With **role-based authorization**, you add a `role` claim inside the JWT (for example, `Attendee` or `Admin`) and enforce policies on endpoints so only admins can create or delete events.
+""",
+            2);
+
+        AddStep(db, m7l2.Id,
+            "Define a UserRole enum",
+            """
+## Model user roles safely
+
+> **Why an `enum` instead of a string?** An `enum` prevents typo bugs like `"admn"` — the compiler checks every role value at build time.
+
+Create `src/Evently.Domain/Enums/UserRole.cs`:
+
+```csharp
+namespace Evently.Domain.Enums;
+
+public enum UserRole
+{
+    Attendee = 0,
+    Admin = 1
+}
+```
+""",
+            1,
+            requiresVerification: true,
+            tip: "Default new sign-ups to `UserRole.Attendee` (principle of least privilege)",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":"src/Evently.Domain/Enums/UserRole.cs"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Domain/Enums/UserRole.cs","pattern":"Admin"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Domain"}""")
+            });
+
+        AddStep(db, m7l2.Id,
+            "Add an AdminOnly authorization policy",
+            """
+## Protect admin-only endpoints
+
+In `src/Evently.Api/Program.cs`, define a named policy:
+
+```csharp
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
+```
+
+Then attach it to sensitive endpoints:
+
+```csharp
+app.MapPost("/events", CreateEvent)
+    .RequireAuthorization("AdminOnly");
+```
+
+Now:
+- **No token** → `401 Unauthorized`
+- **Valid `Attendee` token** → `403 Forbidden`
+- **Valid `Admin` token** → allowed!
+
+> **401 vs 403:** `401 Unauthorized` means "I don't know who you are — sign in." `403 Forbidden` means "I know who you are, but you don't have permission."
+""",
+            2,
+            requiresVerification: true,
+            tip: "Remember to emit `new Claim(ClaimTypes.Role, user.Role.ToString())` inside your JWT claims",
+            checks: new[] {
+                Check(VerificationCheckType.FileContains, """{"path":"src/Evently.Api/Program.cs","pattern":"AdminOnly"}"""),
+                Check(VerificationCheckType.CommandSucceeds, """{"command":"dotnet build src/Evently.Api"}""")
+            });
+
+        AddQuiz(db, m7l2.Id, new[]
+        {
+            ("What HTTP status code should be returned when a signed-in `Attendee` tries to hit an `AdminOnly` endpoint?",
+             new[] { "200 OK", "401 Unauthorized", "403 Forbidden", "404 Not Found" },
+             2,
+             "403 Forbidden means the user is authenticated (we know who they are), but lacks permission for the requested action."),
+            ("Why use an `enum` for `UserRole` instead of plain strings?",
+             new[] { "Compile-time safety against typos and invalid values", "Enums encrypt roles inside the database", "Strings cannot be stored in JWT claims", "Enums automatically create admin users" },
+             0,
+             "An enum restricts roles to a known set of valid values checked by the compiler."),
+        });
+
         // ── Module 8: Docker ──────────────────────────────────────────────────
         var mod8 = AddModule(db, curriculum.Id, "Docker", 9, isFree: false);
 
@@ -2358,6 +2865,96 @@ Visit `http://localhost:8080/events`.
              new[] { "Starts services in alphabetical order", "Waits until the dependency passes its health check before starting the dependent service", "Restarts the service if it crashes", "Copies files from one service to another" },
              1,
              "Without a health check condition, Docker Compose starts services in order but doesn't wait for them to be ready. The API would crash on startup because Postgres isn't ready yet. The health check condition waits for `pg_isready` to succeed."),
+        });
+
+        var m8l2 = AddLesson(db, mod8.Id,
+            "Dockerignore & CI with GitHub Actions",
+            "Keep container builds fast and automatically build & test every Pull Request.",
+            """
+# Dockerignore & CI
+
+Shipping real software means **automation**. First, a `.dockerignore` keeps `bin/`, `obj/`, and `.git/` out of your Docker build context — faster builds and no accidental secrets inside images.
+
+Next, a **GitHub Actions CI workflow** automatically runs `dotnet build` and `dotnet test` every time you push or open a Pull Request.
+""",
+            2);
+
+        AddStep(db, m8l2.Id,
+            "Add a .dockerignore file",
+            """
+## Shrink your Docker build context
+
+Create `.dockerignore` in the root of **`Evently`**:
+
+```text
+**/bin/
+**/obj/
+**/.git/
+**/*.env
+node_modules/
+```
+
+> **Why does this matter?** Without `.dockerignore`, Docker copies your entire `bin/`, `obj/`, and even `.env` secret files into the build context — slow *and* a security risk.
+""",
+            1,
+            requiresVerification: true,
+            tip: "Think of .dockerignore as .gitignore specifically for Docker builds",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":".dockerignore"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":".dockerignore","pattern":"bin"}""")
+            });
+
+        AddStep(db, m8l2.Id,
+            "Create a GitHub Actions CI workflow",
+            """
+## Automate build & test on every push
+
+> **What is CI (Continuous Integration)?** A robot that checks out your repo on a clean machine, builds your code, and runs every test whenever you push — catching bugs before they reach production.
+
+Create `.github/workflows/ci.yml`:
+
+```yaml
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet restore
+      - run: dotnet build --no-restore --configuration Release
+      - run: dotnet test --no-build --configuration Release
+```
+
+Commit and push it on a branch — then watch the green checkmark light up in your GitHub **Actions** tab!
+""",
+            2,
+            requiresVerification: true,
+            tip: "Check the Actions tab on GitHub after pushing to see CI logs live",
+            checks: new[] {
+                Check(VerificationCheckType.FileExists, """{"path":".github/workflows/ci.yml"}"""),
+                Check(VerificationCheckType.FileContains, """{"path":".github/workflows/ci.yml","pattern":"dotnet test"}""")
+            });
+
+        AddQuiz(db, m8l2.Id, new[]
+        {
+            ("Why should you add `**/*.env` to `.dockerignore`?",
+             new[] { "So Docker never copies secret environment files into the image build context", "Because `.env` files break YAML syntax", "Docker requires `.env` files to be renamed", "It makes `dotnet test` run faster" },
+             0,
+             "Secrets should be injected at runtime via environment variables or a secret manager — never baked into Docker images."),
+            ("What does CI (Continuous Integration) give you?",
+             new[] { "Automatic database backups", "Free domain hosting", "A faster local SSD", "Automated builds and tests on a clean runner for every push or PR" },
+             3,
+             "CI catches broken builds and failing tests automatically on every commit or Pull Request before code reaches production."),
         });
 
         // ── Module 9: React Frontend ──────────────────────────────────────────
