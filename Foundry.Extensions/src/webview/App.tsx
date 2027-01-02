@@ -298,6 +298,116 @@ function ModuleStrip({ timeline, activeModuleIdx, onModuleClick }: {
 
 // ── Screens ───────────────────────────────────────────────────────────────────
 
+const PET_TIPS = [
+  "Small commits are easy to understand and undo.",
+  "Read error messages from the top line down.",
+  "Stuck? Check your terminal is inside the Evently folder.",
+  "Ctrl + ` opens the integrated terminal fast.",
+  "Try typing the code yourself — it sticks way better.",
+  "Don't forget to commit after passing a check!",
+  "One step a day keeps your streak alive.",
+];
+
+function PixelPet({ contextTip }: { contextTip?: string | null }) {
+  const [bubble, setBubble] = useState<string | null>(null);
+  const [tipIdx, setTipIdx] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showMessage = (text: string, autoHideMs = 7000) => {
+    setBubble(text);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setBubble(null), autoHideMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  // Occasionally surface a subtle tip every ~90 seconds while active.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const next = contextTip || PET_TIPS[Math.floor(Math.random() * PET_TIPS.length)];
+      showMessage(next, 6500);
+    }, 90_000);
+    return () => clearInterval(interval);
+  }, [contextTip]);
+
+  function handleClick() {
+    if (bubble) {
+      setBubble(null);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      return;
+    }
+    if (contextTip && tipIdx === 0) {
+      setTipIdx(1);
+      showMessage(contextTip, 8000);
+      return;
+    }
+    const msg = PET_TIPS[tipIdx % PET_TIPS.length];
+    setTipIdx(i => i + 1);
+    showMessage(msg, 7500);
+  }
+
+  return (
+    <div className="foundry-pet-wrap" aria-live="polite">
+      {bubble && (
+        <div
+          className="foundry-pet-bubble"
+          role="status"
+          onClick={() => setBubble(null)}
+          title="Click to dismiss"
+          style={{ cursor: "pointer" }}
+        >
+          {bubble}
+        </div>
+      )}
+      <button
+        type="button"
+        className="foundry-pet-btn"
+        onClick={handleClick}
+        title="Forge Buddy — click for a quick tip"
+        aria-label="Forge Buddy companion — click for a quick tip"
+      >
+        {/* Crisp 12x12 pixel-art forge sprite */}
+        <svg
+          width="30"
+          height="30"
+          viewBox="0 0 12 12"
+          shapeRendering="crispEdges"
+          aria-hidden="true"
+          style={{ display: "block" }}
+        >
+          {/* Flickering amber flame spark on head */}
+          <g className="foundry-pet-spark">
+            <rect x="5" y="0" width="2" height="2" fill="#f59e0b" />
+            <rect x="4" y="2" width="4" height="1" fill="#fcd34d" />
+          </g>
+          {/* Indigo pixel body */}
+          <rect x="3" y="3" width="6" height="1" fill="#818cf8" />
+          <rect x="2" y="4" width="8" height="4" fill="#6366f1" />
+          <rect x="3" y="4" width="6" height="1" fill="#818cf8" />
+          {/* Little arms */}
+          <rect x="1" y="5" width="1" height="2" fill="#4f46e5" />
+          <rect x="10" y="5" width="1" height="2" fill="#4f46e5" />
+          {/* Blinking eyes */}
+          <g className="foundry-pet-eyes">
+            <rect x="4" y="5" width="1" height="2" fill="#fef3c7" />
+            <rect x="7" y="5" width="1" height="2" fill="#fef3c7" />
+          </g>
+          {/* Happy mouth pixel */}
+          <rect x="5" y="7" width="2" height="1" fill="#312e81" />
+          {/* Base & little feet */}
+          <rect x="2" y="8" width="8" height="1" fill="#4f46e5" />
+          <rect x="3" y="9" width="2" height="2" fill="#312e81" />
+          <rect x="7" y="9" width="2" height="2" fill="#312e81" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 function LoadingScreen({ label = "Loading..." }: { label?: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "24px", color: c.muted, fontSize: "12px" }}>
@@ -1348,55 +1458,65 @@ export function App() {
 
   if (screen.name === "profile") {
     return (
-      <ProfileScreen
-        username={username}
-        displayName={displayName}
-        streak={streak}
-        timeline={timeline}
-        onBack={goModules}
-        onLibrary={openLibrary}
-      />
+      <>
+        <ProfileScreen
+          username={username}
+          displayName={displayName}
+          streak={streak}
+          timeline={timeline}
+          onBack={goModules}
+          onLibrary={openLibrary}
+        />
+        <PixelPet />
+      </>
     );
   }
 
   if (screen.name === "modules") {
     return (
-      <ModuleListScreen
-        username={username}
-        streak={streak}
-        timeline={timeline}
-        onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })}
-        onLibrary={openLibrary}
-        onProfile={openProfile}
-      />
+      <>
+        <ModuleListScreen
+          username={username}
+          streak={streak}
+          timeline={timeline}
+          onSelectLesson={(mi, li, si) => setScreen({ ...screen, name: "step", moduleIdx: mi, lessonIdx: li, stepIdx: si })}
+          onLibrary={openLibrary}
+          onProfile={openProfile}
+        />
+        <PixelPet />
+      </>
     );
   }
 
   if (screen.name === "step") {
     const { moduleIdx, lessonIdx, stepIdx } = screen;
+    const currentTip = timeline.modules[moduleIdx]?.days[lessonIdx]?.steps[stepIdx]?.tip;
     return (
-      <StepScreen
-        username={username}
-        streak={streak}
-        timeline={timeline}
-        moduleIdx={moduleIdx}
-        lessonIdx={lessonIdx}
-        stepIdx={stepIdx}
-        onModules={goModules}
-        onModuleClick={mi => {
-          const mod = timeline.modules[mi];
-          if (!mod || mod.days.length === 0) return;
-          const li = Math.max(0, mod.days.findIndex(d => !d.isComplete || !d.quizComplete));
-          const safeLi = li === -1 ? 0 : li;
-          const lesson = mod.days[safeLi];
-          const si = Math.max(0, (lesson.currentStepOrder ?? 1) - 1);
-          setScreen({ ...screen, moduleIdx: mi, lessonIdx: safeLi, stepIdx: Math.min(si, Math.max(0, lesson.steps.length - 1)) });
-        }}
-        onLibrary={openLibrary}
-        onProfile={openProfile}
-        onQuiz={() => setScreen({ ...screen, name: "quiz" })}
-        onNextLesson={() => advanceFromLesson(moduleIdx, lessonIdx)}
-      />
+      <>
+        <StepScreen
+          username={username}
+          streak={streak}
+          timeline={timeline}
+          moduleIdx={moduleIdx}
+          lessonIdx={lessonIdx}
+          stepIdx={stepIdx}
+          onModules={goModules}
+          onModuleClick={mi => {
+            const mod = timeline.modules[mi];
+            if (!mod || mod.days.length === 0) return;
+            const li = Math.max(0, mod.days.findIndex(d => !d.isComplete || !d.quizComplete));
+            const safeLi = li === -1 ? 0 : li;
+            const lesson = mod.days[safeLi];
+            const si = Math.max(0, (lesson.currentStepOrder ?? 1) - 1);
+            setScreen({ ...screen, moduleIdx: mi, lessonIdx: safeLi, stepIdx: Math.min(si, Math.max(0, lesson.steps.length - 1)) });
+          }}
+          onLibrary={openLibrary}
+          onProfile={openProfile}
+          onQuiz={() => setScreen({ ...screen, name: "quiz" })}
+          onNextLesson={() => advanceFromLesson(moduleIdx, lessonIdx)}
+        />
+        <PixelPet contextTip={currentTip} />
+      </>
     );
   }
 

@@ -385,7 +385,86 @@ export class FoundryPanel {
     animation: foundry-spin 0.7s linear infinite;
     flex-shrink: 0;
   }
-  #root { min-height: 100vh; }
+  @keyframes pet-bob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-2.5px); }
+  }
+  @keyframes pet-spark {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.75; transform: scale(0.92); }
+  }
+  @keyframes pet-blink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    95% { transform: scaleY(0.15); }
+  }
+  @keyframes pet-pop {
+    0% { opacity: 0; transform: translateY(4px) scale(0.96); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .foundry-pet-wrap {
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .foundry-pet-btn {
+    pointer-events: auto;
+    background: color-mix(in srgb, #6366f1 14%, var(--vscode-editor-background));
+    border: 1px solid color-mix(in srgb, #6366f1 40%, var(--vscode-panel-border));
+    border-radius: 10px;
+    padding: 4px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    animation: pet-bob 3.6s ease-in-out infinite;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .foundry-pet-btn:hover {
+    border-color: #f59e0b;
+  }
+  .foundry-pet-spark {
+    transform-origin: center;
+    animation: pet-spark 2.2s ease-in-out infinite;
+  }
+  .foundry-pet-eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pet-blink 5.5s ease-in-out infinite;
+  }
+  .foundry-pet-bubble {
+    pointer-events: auto;
+    position: relative;
+    max-width: 210px;
+    padding: 8px 10px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--vscode-foreground);
+    background: var(--vscode-editor-background);
+    border: 1.5px solid #6366f1;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+    animation: pet-pop 0.2s ease-out;
+  }
+  .foundry-pet-bubble::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    bottom: -6px;
+    width: 10px;
+    height: 10px;
+    background: var(--vscode-editor-background);
+    border-right: 1.5px solid #6366f1;
+    border-bottom: 1.5px solid #6366f1;
+    transform: rotate(45deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .foundry-pet-btn, .foundry-pet-spark, .foundry-pet-eyes { animation: none; }
+  }
+  #root { min-height: 100vh; padding-bottom: 52px; }
 </style>
 </head>
 <body>

@@ -155,7 +155,7 @@ function FaqAccordion() {
 
 export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const vsixCmd = "code --install-extension dotnet-foundry-0.3.3.vsix";
+  const vsixCmd = "code --install-extension dotnet-foundry-0.3.4.vsix";
   const commitCmd = 'git commit -m "feat(domain): add Event entity"';
 
   return (
@@ -559,7 +559,7 @@ export function App() {
                 <h3>Option B — Manual .vsix Install</h3>
                 <ol className="num-list">
                   <li>
-                    Download <code>dotnet-foundry-0.3.3.vsix</code> from{" "}
+                    Download <code>dotnet-foundry-0.3.4.vsix</code> from{" "}
                     <a
                       href="https://github.com/coderold/Foundry/releases/latest"
                       target="_blank"
