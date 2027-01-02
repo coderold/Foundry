@@ -253,11 +253,28 @@ dotnet new gitignore
 
 You should now see `.gitignore` appear in your VS Code Explorer sidebar.
 
-> **Next up:** We'll learn Git commits properly in **Module 2**, so don't worry about committing yet — just click **Check my work**!
+### Your first Git habit: `add` → `commit` → `push`
+
+If you run `git commit` right away, Git says **`nothing added to commit`** — because new files start as *untracked*. Git always uses a 3-command habit:
+
+1. **Stage** your files (tell Git which changes to include in the next snapshot):
+   ```bash
+   git add .
+   ```
+2. **Commit** the snapshot locally with a clear message:
+   ```bash
+   git commit -m "chore: initialize repository"
+   ```
+3. **Push** your commits to GitHub (once we connect a remote repo in **Module 3**, you'll run):
+   ```bash
+   git push
+   ```
+
+> **Why stage first?** Staging lets you group only related changes into a clean commit instead of blindly saving everything at once.
 """,
             2,
             requiresVerification: true,
-            tip: "Always create .gitignore before your first commit",
+            tip: "Remember the habit: git add . → git commit -m \"...\" → git push",
             checks: new[] {
                 Check(VerificationCheckType.FileExists, """{"path":".gitignore"}"""),
                 Check(VerificationCheckType.CommandSucceeds, """{"command":"git status"}""")
