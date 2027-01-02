@@ -4,7 +4,7 @@
 
 # .NET Foundry
 
-**Learn full-stack .NET development by building a real project — one step at a time, one commit at a time.**
+**Learn full-stack .NET development by building a real project, one step and one commit at a time.**
 
 No endless videos. No copy-pasting. Write real C# code right inside VS Code, verify each step locally, commit with Conventional Commits, and keep your streak alive.
 
@@ -52,13 +52,13 @@ No endless videos. No copy-pasting. Write real C# code right inside VS Code, ver
 
 ## Getting started
 
-### Option A — VS Code Marketplace
+### Option A: VS Code Marketplace
 1. Open Extensions in VS Code (`Ctrl+Shift+X` / `Cmd+Shift+X`)
 2. Search for **.NET Foundry** and click **Install**
 3. Open the anvil icon in the Activity Bar and click **Sign in with GitHub**
 4. Enroll in **Evently** and start Module 1
 
-### Option B — Manual `.vsix` install
+### Option B: Manual `.vsix` install
 Download `dotnet-foundry-0.3.4.vsix` from [GitHub Releases](https://github.com/coderold/Foundry/releases/latest), then run:
 
 ```bash
@@ -69,17 +69,17 @@ code --install-extension dotnet-foundry-0.3.4.vsix
 
 ## How it works
 
-1. **Follow small, guided steps** — every new keyword and concept is explained in plain English.
-2. **Click _Check my work_** — the extension verifies your files, patterns, and builds locally.
-3. **Commit with confidence** — passing checks suggest a Conventional Commit message so you build the `git add → commit → push` habit.
-4. **Lock it in** — pass quick-check quizzes, unlock concepts in your **Knowledge Library**, and track your progress on your **Profile**.
-5. **Meet Ember** — a calm pixel companion living at the bottom of your sidebar, ready with quick tips whenever you click it.
+1. **Follow small, guided steps:** every new keyword and concept is explained in plain English.
+2. **Click _Check my work_:** the extension verifies your files, patterns, and builds locally.
+3. **Commit with confidence:** passing checks suggest a Conventional Commit message so you build the `git add → commit → push` habit.
+4. **Lock it in:** pass quick-check quizzes, unlock concepts in your **Knowledge Library**, and track your progress on your **Profile**.
+5. **Meet Ember:** a calm pixel companion living at the bottom of your sidebar, ready with quick tips whenever you click it.
 
 ---
 
 ## Curriculum
 
-**10 modules · 22 lessons · 58 hands-on steps · 20 quizzes · 121 local checks** — building **Evently**, a real event booking platform from scratch:
+**10 modules · 22 lessons · 58 hands-on steps · 20 quizzes · 121 local checks** building **Evently**, a real event booking platform from scratch:
 
 | # | Module | Focus |
 |:-:|--------|-------|
@@ -98,7 +98,7 @@ code --install-extension dotnet-foundry-0.3.4.vsix
 
 ## Streaks & 3 Lives
 
-Complete at least one verified step each day to extend your streak. You start with **3 lives** — missing a day spends one life instead of wiping your progress. If all three lives run out, your streak resets and your lives refill so you can restart anytime.
+Complete at least one verified step each day to extend your streak. You start with **3 lives**, and missing a day spends one life instead of wiping your progress. If all three lives run out, your streak resets and your lives refill so you can restart anytime.
 
 ---
 

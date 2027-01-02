@@ -819,9 +819,6 @@ export function App() {
             <a href="https://github.com/coderold/Foundry" target="_blank" rel="noopener noreferrer">
               GitHub
             </a>
-            <a href="https://github.com/coderold/Foundry/releases" target="_blank" rel="noopener noreferrer">
-              Releases
-            </a>
             <a href="https://github.com/coderold/Foundry/issues" target="_blank" rel="noopener noreferrer">
               Report an issue
             </a>
