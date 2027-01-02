@@ -19,7 +19,9 @@ import {
   Layout,
   Menu,
   ShieldCheck,
+  Sparkles,
   Terminal,
+  User,
   Workflow,
   Wrench,
   X,
@@ -237,7 +239,7 @@ export function App() {
               variants={stagger}
             >
               <motion.div variants={fadeUp} className="pill pill-amber">
-                <Zap size={13} /> VS Code Extension · .NET 10
+                <Zap size={13} /> VS Code Extension · v0.3.4 · .NET 10
               </motion.div>
               <motion.h1 variants={fadeUp}>
                 Learn full-stack <span className="gradient-text">.NET</span> by building a real project.
@@ -276,6 +278,9 @@ export function App() {
                 <span className="pill pill-amber">
                   <Flame size={12} /> Streaks &amp; 3 Lives
                 </span>
+                <span className="pill pill-indigo">
+                  <Sparkles size={12} /> Forge Buddy Pet
+                </span>
               </motion.div>
             </motion.div>
 
@@ -302,6 +307,9 @@ export function App() {
                 </span>
                 <span className="lib-chip" aria-hidden="true">
                   <BookOpen size={13} />
+                </span>
+                <span className="prof-chip" aria-hidden="true">
+                  <User size={13} />
                 </span>
               </div>
               <div className="preview-strip">
@@ -350,6 +358,32 @@ export function App() {
                     <CopyButton text={commitCmd} />
                   </div>
                 </motion.div>
+                <div className="preview-pet-row" aria-label="Forge Buddy companion preview">
+                  <span className="preview-pet-bubble">Nice work! Time to commit.</span>
+                  <span className="preview-pet-badge">
+                    <svg
+                      width="24"
+                      height="24"
+                      viewBox="0 0 12 12"
+                      shapeRendering="crispEdges"
+                      aria-hidden="true"
+                    >
+                      <rect x="5" y="0" width="2" height="2" fill="#f59e0b" />
+                      <rect x="4" y="2" width="4" height="1" fill="#fcd34d" />
+                      <rect x="3" y="3" width="6" height="1" fill="#818cf8" />
+                      <rect x="2" y="4" width="8" height="4" fill="#6366f1" />
+                      <rect x="3" y="4" width="6" height="1" fill="#818cf8" />
+                      <rect x="1" y="5" width="1" height="2" fill="#4f46e5" />
+                      <rect x="10" y="5" width="1" height="2" fill="#4f46e5" />
+                      <rect x="4" y="5" width="1" height="2" fill="#fef3c7" />
+                      <rect x="7" y="5" width="1" height="2" fill="#fef3c7" />
+                      <rect x="5" y="7" width="2" height="1" fill="#312e81" />
+                      <rect x="2" y="8" width="8" height="1" fill="#4f46e5" />
+                      <rect x="3" y="9" width="2" height="2" fill="#312e81" />
+                      <rect x="7" y="9" width="2" height="2" fill="#312e81" />
+                    </svg>
+                  </span>
+                </div>
               </div>
             </motion.div>
           </div>
@@ -401,8 +435,47 @@ export function App() {
                 </div>
                 <h3>Commit &amp; Level Up</h3>
                 <p>
-                  Commit with the suggested Conventional Commit, pass the quick-check quiz, unlock
-                  the concept in your Library, and grow your streak.
+                  Build the <code>add → commit → push</code> habit, pass the quick-check quiz,
+                  unlock concepts in your Library, and track your progress on your Profile.
+                </p>
+              </motion.article>
+            </motion.div>
+
+            <motion.div
+              className="grid-3 whats-new-grid"
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={stagger}
+            >
+              <motion.article variants={fadeUp} whileHover={{ y: -4 }} className="card card-accent">
+                <div className="pill pill-indigo" style={{ marginBottom: 10 }}>
+                  <User size={12} /> Home &amp; Profile
+                </div>
+                <h3>Everything at a glance</h3>
+                <p>
+                  Log in to a clean Home dashboard with all 10 modules, a one-click{" "}
+                  <strong>Continue learning</strong> card, and a dedicated Profile with streaks and stats.
+                </p>
+              </motion.article>
+              <motion.article variants={fadeUp} whileHover={{ y: -4 }} className="card card-accent">
+                <div className="pill pill-amber" style={{ marginBottom: 10 }}>
+                  <Sparkles size={12} /> Forge Buddy
+                </div>
+                <h3>Your pixel companion</h3>
+                <p>
+                  A calm, non-distracting pixel sprite lives in the bottom corner of your sidebar —
+                  click it anytime for a bite-sized tip in a comic speech balloon.
+                </p>
+              </motion.article>
+              <motion.article variants={fadeUp} whileHover={{ y: -4 }} className="card card-accent">
+                <div className="pill pill-emerald" style={{ marginBottom: 10 }}>
+                  <BookOpen size={12} /> Beginner-First
+                </div>
+                <h3>Every concept explained</h3>
+                <p>
+                  Starts by creating your <code>Evently</code> folder, explains every new keyword in
+                  plain English, and teaches real GitHub repository workflows.
                 </p>
               </motion.article>
             </motion.div>
