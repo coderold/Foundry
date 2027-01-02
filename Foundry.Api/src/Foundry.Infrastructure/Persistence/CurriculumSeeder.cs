@@ -440,7 +440,9 @@ public sealed class Event
 2. `private Event()` — a private constructor prevents anyone from writing `new Event()`. We'll add a factory method next.
 3. `sealed` — this class cannot be inherited. Domain entities are almost never subclassed.
 
-> **namespace** groups related code together. Use the project name as the namespace — `Evently.Console`, `Evently.Domain`, etc.
+> **namespace** groups related code together (use the project name — `Evently.Console`, `Evently.Domain`, etc.). Whenever another file needs classes from this namespace, it imports them with **`using Evently.Console;`**.
+>
+> **Guid** (Globally Unique Identifier) is a random 128-bit ID like `a1b2c3d4-...`. Using `Guid` lets your C# code create unique IDs before saving to a database — no auto-increment conflicts.
 """,
             1,
             requiresVerification: true,
@@ -1593,6 +1595,8 @@ public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbConte
 }
 ```
 
+> **Why a factory?** When you run `dotnet ef migrations add`, the CLI runs *without* starting your web app. `IDesignTimeDbContextFactory<AppDbContext>` tells EF Core how to construct your `AppDbContext` at design time just to inspect your tables.
+
 Set `EVENTLY_DB` and run the migration:
 
 ```bash
@@ -1727,6 +1731,8 @@ public interface IAppDbContext
 
 *(Have `AppDbContext` in `Evently.Infrastructure` implement `: IAppDbContext`.)*
 
+> **What is an `interface`?** An interface (named with an `I` prefix by convention) is a *contract* that lists what methods and properties a class must provide — without saying *how*. `IAppDbContext` lets `Evently.Application` ask for `Events` without knowing whether PostgreSQL, SQLite, or an in-memory test database is behind it.
+
 Then create `src/Evently.Application/Events/CreateEventCommand.cs`:
 
 ```csharp
@@ -1763,6 +1769,8 @@ public sealed class CreateEventCommandHandler(IAppDbContext db)
 
 **Breaking it down:**
 - `record` — the command is immutable data
+- `async Task<Guid>` / `await` — runs database work asynchronously so the server stays free to handle other requests while waiting on Postgres
+- `CancellationToken ct` — a signal passed by ASP.NET Core so database work stops cleanly if the user cancels the request or closes the tab
 - `: IRequest<Guid>` — this command returns a `Guid` (the new event's ID)
 - The handler receives the command and does the work
 - `AppDbContext` is injected via the constructor — the DI container provides it
