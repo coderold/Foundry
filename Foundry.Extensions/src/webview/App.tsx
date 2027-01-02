@@ -1432,7 +1432,7 @@ export function App() {
       modules: timeline.modules.map(m => ({
         ...m,
         days: m.days.map(d =>
-          d.id === completedLessonId ? { ...d, quizComplete: true, hasQuiz: false } : d
+          d.id === completedLessonId ? { ...d, quizComplete: true } : d
         ),
       })),
     };
@@ -1550,10 +1550,9 @@ export function App() {
         result={result}
         lessonTitle={lesson.title}
         onContinue={() => {
+          advanceFromLesson(moduleIdx, lessonIdx);
           if (result.passed) {
             vscode.postMessage({ command: "refresh" });
-          } else {
-            advanceFromLesson(moduleIdx, lessonIdx);
           }
         }}
         onRetry={() => setScreen({ ...screen, name: "quiz" })}
