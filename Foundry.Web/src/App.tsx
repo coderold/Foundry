@@ -18,7 +18,6 @@ import {
   Layout,
   Maximize2,
   Menu,
-  MessageCircle,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -345,7 +344,6 @@ function FaqAccordion() {
 export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeShot, setActiveShot] = useState<(typeof SCREENSHOTS)[number] | null>(null);
-  const [spotlightTip, setSpotlightTip] = useState(0);
   const vsixCmd = "code --install-extension dotnet-foundry-0.3.4.vsix";
   const commitCmd = 'git commit -m "feat(domain): add Event entity"';
 
@@ -700,20 +698,7 @@ export function App() {
                   Ember lives quietly at the bottom of your sidebar with gentle animations, never
                   distracting and always ready to welcome you into .NET Foundry.
                 </p>
-                <div className="pet-spotlight-quote">
-                  <MessageCircle size={14} />
-                  <span>&ldquo;{PET_TIPS[spotlightTip]}&rdquo;</span>
-                </div>
               </div>
-              <motion.button
-                type="button"
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.96 }}
-                className="btn btn-secondary pet-spotlight-btn"
-                onClick={() => setSpotlightTip((i) => (i + 1) % PET_TIPS.length)}
-              >
-                <Sparkles size={15} /> Next tip
-              </motion.button>
             </motion.div>
           </div>
         </section>
@@ -930,6 +915,7 @@ export function App() {
             <a href="https://github.com/coderold/Foundry/issues" target="_blank" rel="noopener noreferrer">
               Report an issue
             </a>
+            <span className="muted">Built by Jeff Matthew Molina</span>
             <span className="muted">MIT License</span>
           </div>
         </div>
