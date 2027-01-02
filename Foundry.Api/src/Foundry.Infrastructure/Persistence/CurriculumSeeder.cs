@@ -350,6 +350,48 @@ You should see: `Hello, World!`
             });
 
         AddStep(db, m1l1.Id,
+            "Tour the generated template",
+            """
+## Understand what .NET just created for you
+
+Before writing your own code, open each file in VS Code and see what's inside:
+
+### 1. `Evently.Console.csproj` (project config)
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>
+```
+
+| Line | What it means |
+|---|---|
+| `<OutputType>Exe</OutputType>` | Builds an executable program you can run (instead of a reusable library) |
+| `<TargetFramework>net10.0</TargetFramework>` | Targets .NET 10 |
+| `<ImplicitUsings>enable</ImplicitUsings>` | Automatically imports common namespaces like `System` so you can write `Console.WriteLine` right away |
+| `<Nullable>enable</Nullable>` | Warns you when a variable might unexpectedly be `null` — prevents classic crash bugs |
+
+### 2. `Program.cs` (entry point)
+
+```csharp
+Console.WriteLine("Hello, World!");
+```
+
+Modern C# uses **top-level statements** — you don't need to wrap your first lines in a `class Program` or `static void Main()`. The compiler generates that for you behind the scenes.
+
+### 3. `bin/` and `obj/` folders
+After running `dotnet run`, .NET creates `bin/` (your compiled app) and `obj/` (temporary build files). Remember `.gitignore` from Module 1? These are automatically ignored so they never clutter Git!
+""",
+            2,
+            requiresVerification: false,
+            tip: "You can click any file in the VS Code Explorer on the left to inspect it");
+
+        AddStep(db, m1l1.Id,
             "Declare variables and print event details",
             """
 ## Variables and Console.WriteLine
@@ -388,7 +430,7 @@ You should see the event details printed.
 
 > **String interpolation** (`$"Hello, {name}!"`) is cleaner than concatenation (`"Hello, " + name + "!"`). You will use it everywhere in C#.
 """,
-            2,
+            3,
             requiresVerification: true,
             tip: "Format dates with :MMMM dd, yyyy inside the interpolation braces",
             suggestedCommitMessage: "feat(console): print event details",
@@ -1057,6 +1099,29 @@ dotnet build src/Evently.Api
             });
 
         AddStep(db, m3l1.Id,
+            "Tour the Web API template",
+            """
+## Understand the ASP.NET Core template
+
+Open `src/Evently.Api/` in VS Code and peek at these files before editing anything:
+
+| File | Purpose |
+|---|---|
+| `Evently.Api.csproj` | Uses `Microsoft.NET.Sdk.Web` (gives you the HTTP server, routing, and JSON tools) |
+| `Program.cs` | Configures services, middleware, and HTTP endpoints |
+| `appsettings.json` | Stores configuration like logging levels and connection strings (never put real passwords here!) |
+| `Properties/launchSettings.json` | Controls local dev URLs, ports, and `ASPNETCORE_ENVIRONMENT=Development` |
+
+Inside **`Program.cs`**, every ASP.NET Core app follows the same 3-part rhythm:
+1. **`var builder = WebApplication.CreateBuilder(args);`** — loads config and prepares services (dependency injection).
+2. **`var app = builder.Build();`** — builds the web app and HTTP pipeline where you map endpoints like `app.MapGet(...)`.
+3. **`app.Run();`** — starts listening for HTTP requests until you press `Ctrl + C`.
+""",
+            2,
+            requiresVerification: false,
+            tip: "Notice the difference from Console: Web API uses Sdk.Web instead of Sdk");
+
+        AddStep(db, m3l1.Id,
             "Add GET /events endpoint",
             """
 ## Minimal API
@@ -1096,7 +1161,7 @@ Look at the `Now listening on: http://localhost:XXXX` line printed in your termi
 
 > This is **Minimal API** — introduced in .NET 6. It is now the preferred way to build APIs in C#.
 """,
-            2,
+            3,
             requiresVerification: true,
             tip: "Press Ctrl+C to stop the running server before making changes",
             suggestedCommitMessage: "feat(api): scaffold Evently.Api with GET /events",
