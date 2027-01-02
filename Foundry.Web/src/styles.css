@@ -22,6 +22,27 @@ html {
   scroll-behavior: smooth;
 }
 
+section[id] {
+  scroll-margin-top: 72px;
+}
+
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.intro-ember {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
   background: radial-gradient(circle at 15% 0%, rgba(99, 102, 241, 0.14), transparent 40%),

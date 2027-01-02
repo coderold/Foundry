@@ -79,8 +79,8 @@ const SCREENSHOTS = [
   {
     src: "/shot-modules.png",
     title: "Module Roadmap & Streak Bar",
-    caption: "Track all 10 modules, your daily streak, 3 lives, and Forge Buddy right from Home.",
-    alt: "VS Code showing the .NET Foundry Home dashboard with 10 modules, streak bar, and Forge Buddy in the corner",
+    caption: "Track all 10 modules, your daily streak, 3 lives, and Ember right from Home.",
+    alt: "VS Code showing the .NET Foundry Home dashboard with 10 modules, streak bar, and Ember in the corner",
   },
   {
     src: "/shot-quiz.png",
@@ -91,15 +91,15 @@ const SCREENSHOTS = [
 ];
 
 const PET_TIPS = [
-  "Hey! I'm Forge Buddy — I live in your VS Code sidebar.",
-  "Click me anytime for a quick tip while you build Evently!",
-  "Habit check: git add . → git commit -m → git push.",
-  "Stuck on a check? Make sure your Evently folder is open.",
-  "Every new keyword gets explained in plain English.",
-  "Just 1 verified step a day keeps your streak burning 🔥",
+  "Hi, I'm Ember! Welcome to .NET Foundry, where you learn full-stack .NET inside VS Code.",
+  "You'll build Evently, a real event booking app, one small guided step at a time.",
+  "Foundry checks your code locally, so you know it works before you move on.",
+  "Every lesson explains new concepts in plain English with zero copy-paste filler.",
+  "Along the way, you'll practice real Git workflows, testing, Docker, and React.",
+  "Complete one step a day to build your streak and unlock your Knowledge Library.",
 ];
 
-function ForgePetSprite({ size = 40 }: { size?: number }) {
+function EmberSprite({ size = 40 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -126,9 +126,65 @@ function ForgePetSprite({ size = 40 }: { size?: number }) {
   );
 }
 
-function WebForgePet() {
+function IntroOverlay() {
+  const [visible, setVisible] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
+
+  useEffect(() => {
+    if (!visible) return;
+    const timer = window.setTimeout(() => setVisible(false), 450);
+    return () => window.clearTimeout(timer);
+  }, [visible]);
+
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          className="intro-overlay"
+          aria-hidden="true"
+          initial={{ y: 0, opacity: 1 }}
+          exit={{ y: "-100%", opacity: 0.96 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <motion.div
+            className="intro-ember"
+            initial={{ scale: 0.85, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+          >
+            <EmberSprite size={96} />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function WebEmberPet() {
   const [tipIdx, setTipIdx] = useState(0);
-  const [bubbleOpen, setBubbleOpen] = useState(true);
+  const [bubbleOpen, setBubbleOpen] = useState(false);
+
+  useEffect(() => {
+    const curriculum = document.getElementById("curriculum");
+    if (!curriculum || typeof IntersectionObserver === "undefined") return;
+
+    let hasOpened = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!hasOpened && entries.some((entry) => entry.isIntersecting)) {
+          hasOpened = true;
+          setBubbleOpen(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+
+    observer.observe(curriculum);
+    return () => observer.disconnect();
+  }, []);
 
   function handlePetClick() {
     if (!bubbleOpen) {
@@ -139,7 +195,7 @@ function WebForgePet() {
   }
 
   return (
-    <div className="floating-pet" aria-label="Forge Buddy companion">
+    <div className="floating-pet" aria-label="Ember companion">
       <AnimatePresence mode="wait">
         {bubbleOpen && (
           <motion.div
@@ -153,17 +209,17 @@ function WebForgePet() {
             <button
               type="button"
               className="floating-pet-close"
-              aria-label="Hide Forge Buddy tip"
+              aria-label="Hide Ember message"
               onClick={() => setBubbleOpen(false)}
             >
               <X size={12} />
             </button>
             <span className="floating-pet-name">
-              <Sparkles size={11} /> Forge Buddy
+              <Sparkles size={11} /> Ember
             </span>
             <p>{PET_TIPS[tipIdx]}</p>
             <span className="floating-pet-hint">
-              Click me for another tip ({tipIdx + 1}/{PET_TIPS.length})
+              Click me for more ({tipIdx + 1}/{PET_TIPS.length})
             </span>
           </motion.div>
         )}
@@ -175,11 +231,11 @@ function WebForgePet() {
         onClick={handlePetClick}
         whileHover={{ scale: 1.08, y: -2 }}
         whileTap={{ scale: 0.94 }}
-        aria-label={bubbleOpen ? "Next Forge Buddy tip" : "Show Forge Buddy tip"}
-        title="Click Forge Buddy for a tip"
+        aria-label={bubbleOpen ? "Next Ember message" : "Open Ember introduction"}
+        title="Click Ember"
       >
         <span className="floating-pet-pulse" aria-hidden="true" />
-        <ForgePetSprite size={38} />
+        <EmberSprite size={38} />
       </motion.button>
     </div>
   );
@@ -288,8 +344,21 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeShot]);
 
+  function handleMobileNavClick(e: React.MouseEvent<HTMLAnchorElement>, targetId: string) {
+    e.preventDefault();
+    setMenuOpen(false);
+    window.setTimeout(() => {
+      const target = document.querySelector(targetId);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        window.history.replaceState(null, "", targetId);
+      }
+    }, 60);
+  }
+
   return (
     <MotionConfig reducedMotion="user">
+      <IntroOverlay />
       <header className="nav">
         <div className="container nav-inner">
           <a className="brand" href="#top" onClick={() => setMenuOpen(false)}>
@@ -334,11 +403,21 @@ export function App() {
               style={{ overflow: "hidden" }}
             >
               <div className="container nav-mobile-inner">
-                <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
-                <a href="#curriculum" onClick={() => setMenuOpen(false)}>Curriculum</a>
-                <a href="#install" onClick={() => setMenuOpen(false)}>Install</a>
-                <a href="#screenshots" onClick={() => setMenuOpen(false)}>Screenshots</a>
-                <a href="#faq" onClick={() => setMenuOpen(false)}>FAQ</a>
+                <a href="#how-it-works" onClick={(e) => handleMobileNavClick(e, "#how-it-works")}>
+                  How it works
+                </a>
+                <a href="#curriculum" onClick={(e) => handleMobileNavClick(e, "#curriculum")}>
+                  Curriculum
+                </a>
+                <a href="#install" onClick={(e) => handleMobileNavClick(e, "#install")}>
+                  Install
+                </a>
+                <a href="#screenshots" onClick={(e) => handleMobileNavClick(e, "#screenshots")}>
+                  Screenshots
+                </a>
+                <a href="#faq" onClick={(e) => handleMobileNavClick(e, "#faq")}>
+                  FAQ
+                </a>
                 <a
                   className="nav-gh"
                   href="https://github.com/coderold/Foundry"
@@ -407,7 +486,7 @@ export function App() {
                   <Flame size={12} /> Streaks &amp; 3 Lives
                 </span>
                 <span className="pill pill-indigo">
-                  <Sparkles size={12} /> Forge Buddy Pet
+                  <Sparkles size={12} /> Ember Companion
                 </span>
               </motion.div>
             </motion.div>
@@ -486,10 +565,10 @@ export function App() {
                     <CopyButton text={commitCmd} />
                   </div>
                 </motion.div>
-                <div className="preview-pet-row" aria-label="Forge Buddy companion preview">
+                <div className="preview-pet-row" aria-label="Ember companion preview">
                   <span className="preview-pet-bubble">Nice work! Time to commit.</span>
                   <span className="preview-pet-badge">
-                    <ForgePetSprite size={32} />
+                    <EmberSprite size={32} />
                   </span>
                 </div>
               </div>
@@ -568,12 +647,12 @@ export function App() {
               </motion.article>
               <motion.article variants={fadeUp} whileHover={{ y: -4 }} className="card card-accent">
                 <div className="pill pill-amber" style={{ marginBottom: 10 }}>
-                  <Sparkles size={12} /> Forge Buddy
+                  <Sparkles size={12} /> Ember
                 </div>
                 <h3>Your pixel companion</h3>
                 <p>
-                  A calm, non-distracting pixel sprite lives in the bottom corner of your sidebar —
-                  click it anytime for a bite-sized tip in a comic speech balloon.
+                  A calm, non-distracting pixel sprite lives in the bottom corner of your sidebar.
+                  Click Ember anytime for a quick intro or tip in a speech balloon.
                 </p>
               </motion.article>
               <motion.article variants={fadeUp} whileHover={{ y: -4 }} className="card card-accent">
@@ -596,17 +675,16 @@ export function App() {
               variants={fadeUp}
             >
               <div className="pet-spotlight-avatar" aria-hidden="true">
-                <ForgePetSprite size={64} />
+                <EmberSprite size={64} />
               </div>
               <div className="pet-spotlight-copy">
                 <span className="pill pill-amber">
-                  <Sparkles size={12} /> Meet Forge Buddy
+                  <Sparkles size={12} /> Meet Ember
                 </span>
                 <h3>Your built-in VS Code pixel companion</h3>
                 <p>
-                  Forge Buddy lives quietly at the bottom of your sidebar with gentle animations —
-                  never distracting, always ready with a quick tip in a comic speech balloon when
-                  you want a nudge.
+                  Ember lives quietly at the bottom of your sidebar with gentle animations, never
+                  distracting and always ready to welcome you into .NET Foundry.
                 </p>
                 <div className="pet-spotlight-quote">
                   <MessageCircle size={14} />
@@ -843,7 +921,7 @@ export function App() {
         </div>
       </footer>
 
-      <WebForgePet />
+      <WebEmberPet />
 
       <AnimatePresence>
         {activeShot && (
