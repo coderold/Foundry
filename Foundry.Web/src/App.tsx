@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   BookOpen,
@@ -14,10 +14,11 @@ import {
   Flame,
   GitCommitHorizontal,
   Heart,
-  Image as ImageIcon,
   Layers,
   Layout,
+  Maximize2,
   Menu,
+  MessageCircle,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -67,6 +68,122 @@ const FAQS = [
     a: "GitHub OAuth is used solely to identify your account and save your progress, streak, and unlocked Knowledge Library across sessions. Your session uses a signed CSRF-protected loopback callback.",
   },
 ];
+
+const SCREENSHOTS = [
+  {
+    src: "/shot-step.png",
+    title: "Step Narrator & Local Checks",
+    caption: "Follow clear, beginner-friendly instructions and run local checks right inside VS Code.",
+    alt: "VS Code showing the .NET Foundry step narrator guiding the user to create their Evently folder",
+  },
+  {
+    src: "/shot-modules.png",
+    title: "Module Roadmap & Streak Bar",
+    caption: "Track all 10 modules, your daily streak, 3 lives, and Forge Buddy right from Home.",
+    alt: "VS Code showing the .NET Foundry Home dashboard with 10 modules, streak bar, and Forge Buddy in the corner",
+  },
+  {
+    src: "/shot-quiz.png",
+    title: "Quick-Check Quiz",
+    caption: "Reinforce every concept with bite-sized quizzes before advancing to the next lesson.",
+    alt: "VS Code showing a .NET Foundry quick-check quiz with multiple-choice Git questions",
+  },
+];
+
+const PET_TIPS = [
+  "Hey! I'm Forge Buddy — I live in your VS Code sidebar.",
+  "Click me anytime for a quick tip while you build Evently!",
+  "Habit check: git add . → git commit -m → git push.",
+  "Stuck on a check? Make sure your Evently folder is open.",
+  "Every new keyword gets explained in plain English.",
+  "Just 1 verified step a day keeps your streak burning 🔥",
+];
+
+function ForgePetSprite({ size = 40 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      className="pet-sprite"
+    >
+      <rect x="5" y="0" width="2" height="2" fill="#f59e0b" />
+      <rect x="4" y="2" width="4" height="1" fill="#fcd34d" />
+      <rect x="3" y="3" width="6" height="1" fill="#818cf8" />
+      <rect x="2" y="4" width="8" height="4" fill="#6366f1" />
+      <rect x="3" y="4" width="6" height="1" fill="#818cf8" />
+      <rect x="1" y="5" width="1" height="2" fill="#4f46e5" />
+      <rect x="10" y="5" width="1" height="2" fill="#4f46e5" />
+      <rect className="pet-eye" x="4" y="5" width="1" height="2" fill="#fef3c7" />
+      <rect className="pet-eye" x="7" y="5" width="1" height="2" fill="#fef3c7" />
+      <rect x="5" y="7" width="2" height="1" fill="#312e81" />
+      <rect x="2" y="8" width="8" height="1" fill="#4f46e5" />
+      <rect x="3" y="9" width="2" height="2" fill="#312e81" />
+      <rect x="7" y="9" width="2" height="2" fill="#312e81" />
+    </svg>
+  );
+}
+
+function WebForgePet() {
+  const [tipIdx, setTipIdx] = useState(0);
+  const [bubbleOpen, setBubbleOpen] = useState(true);
+
+  function handlePetClick() {
+    if (!bubbleOpen) {
+      setBubbleOpen(true);
+    } else {
+      setTipIdx((i) => (i + 1) % PET_TIPS.length);
+    }
+  }
+
+  return (
+    <div className="floating-pet" aria-label="Forge Buddy companion">
+      <AnimatePresence mode="wait">
+        {bubbleOpen && (
+          <motion.div
+            key={tipIdx}
+            className="floating-pet-bubble"
+            initial={{ opacity: 0, y: 6, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.95 }}
+            transition={{ duration: 0.18 }}
+          >
+            <button
+              type="button"
+              className="floating-pet-close"
+              aria-label="Hide Forge Buddy tip"
+              onClick={() => setBubbleOpen(false)}
+            >
+              <X size={12} />
+            </button>
+            <span className="floating-pet-name">
+              <Sparkles size={11} /> Forge Buddy
+            </span>
+            <p>{PET_TIPS[tipIdx]}</p>
+            <span className="floating-pet-hint">
+              Click me for another tip ({tipIdx + 1}/{PET_TIPS.length})
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <motion.button
+        type="button"
+        className="floating-pet-btn"
+        onClick={handlePetClick}
+        whileHover={{ scale: 1.08, y: -2 }}
+        whileTap={{ scale: 0.94 }}
+        aria-label={bubbleOpen ? "Next Forge Buddy tip" : "Show Forge Buddy tip"}
+        title="Click Forge Buddy for a tip"
+      >
+        <span className="floating-pet-pulse" aria-hidden="true" />
+        <ForgePetSprite size={38} />
+      </motion.button>
+    </div>
+  );
+}
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -157,8 +274,19 @@ function FaqAccordion() {
 
 export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeShot, setActiveShot] = useState<(typeof SCREENSHOTS)[number] | null>(null);
+  const [spotlightTip, setSpotlightTip] = useState(0);
   const vsixCmd = "code --install-extension dotnet-foundry-0.3.4.vsix";
   const commitCmd = 'git commit -m "feat(domain): add Event entity"';
+
+  useEffect(() => {
+    if (!activeShot) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveShot(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeShot]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -361,27 +489,7 @@ export function App() {
                 <div className="preview-pet-row" aria-label="Forge Buddy companion preview">
                   <span className="preview-pet-bubble">Nice work! Time to commit.</span>
                   <span className="preview-pet-badge">
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 12 12"
-                      shapeRendering="crispEdges"
-                      aria-hidden="true"
-                    >
-                      <rect x="5" y="0" width="2" height="2" fill="#f59e0b" />
-                      <rect x="4" y="2" width="4" height="1" fill="#fcd34d" />
-                      <rect x="3" y="3" width="6" height="1" fill="#818cf8" />
-                      <rect x="2" y="4" width="8" height="4" fill="#6366f1" />
-                      <rect x="3" y="4" width="6" height="1" fill="#818cf8" />
-                      <rect x="1" y="5" width="1" height="2" fill="#4f46e5" />
-                      <rect x="10" y="5" width="1" height="2" fill="#4f46e5" />
-                      <rect x="4" y="5" width="1" height="2" fill="#fef3c7" />
-                      <rect x="7" y="5" width="1" height="2" fill="#fef3c7" />
-                      <rect x="5" y="7" width="2" height="1" fill="#312e81" />
-                      <rect x="2" y="8" width="8" height="1" fill="#4f46e5" />
-                      <rect x="3" y="9" width="2" height="2" fill="#312e81" />
-                      <rect x="7" y="9" width="2" height="2" fill="#312e81" />
-                    </svg>
+                    <ForgePetSprite size={32} />
                   </span>
                 </div>
               </div>
@@ -479,6 +587,42 @@ export function App() {
                 </p>
               </motion.article>
             </motion.div>
+
+            <motion.div
+              className="pet-spotlight"
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.25 }}
+              variants={fadeUp}
+            >
+              <div className="pet-spotlight-avatar" aria-hidden="true">
+                <ForgePetSprite size={64} />
+              </div>
+              <div className="pet-spotlight-copy">
+                <span className="pill pill-amber">
+                  <Sparkles size={12} /> Meet Forge Buddy
+                </span>
+                <h3>Your built-in VS Code pixel companion</h3>
+                <p>
+                  Forge Buddy lives quietly at the bottom of your sidebar with gentle animations —
+                  never distracting, always ready with a quick tip in a comic speech balloon when
+                  you want a nudge.
+                </p>
+                <div className="pet-spotlight-quote">
+                  <MessageCircle size={14} />
+                  <span>&ldquo;{PET_TIPS[spotlightTip]}&rdquo;</span>
+                </div>
+              </div>
+              <motion.button
+                type="button"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.96 }}
+                className="btn btn-secondary pet-spotlight-btn"
+                onClick={() => setSpotlightTip((i) => (i + 1) % PET_TIPS.length)}
+              >
+                <Sparkles size={15} /> Next tip
+              </motion.button>
+            </motion.div>
           </div>
         </section>
 
@@ -542,28 +686,38 @@ export function App() {
             >
               <h2>Screenshots</h2>
               <p className="section-lead">
-                Drop real VS Code screenshots into <code>Foundry.Web/public/</code> to showcase each screen.
+                Real captures of .NET Foundry running inside VS Code — click any screenshot to
+                inspect it up close.
               </p>
             </motion.div>
             <motion.div
-              className="grid-3"
+              className="grid-3 shots-grid"
               initial="hidden"
               whileInView="show"
               viewport={{ once: true, amount: 0.2 }}
               variants={stagger}
             >
-              {[
-                { label: "Step Narrator & Checks", file: "/shot-step.png" },
-                { label: "Module Roadmap & Streak Bar", file: "/shot-modules.png" },
-                { label: "Quick-Check Quiz & Library", file: "/shot-quiz.png" },
-              ].map((slot) => (
-                <motion.div key={slot.file} variants={fadeUp} whileHover={{ y: -3 }} className="shot-slot">
-                  <ImageIcon size={24} className="shot-icon" />
-                  <div className="shot-label">{slot.label}</div>
-                  <p className="muted">
-                    Suggested: <code>{slot.file}</code>
-                  </p>
-                </motion.div>
+              {SCREENSHOTS.map((shot) => (
+                <motion.button
+                  key={shot.src}
+                  type="button"
+                  variants={fadeUp}
+                  whileHover={{ y: -4 }}
+                  className="shot-card"
+                  onClick={() => setActiveShot(shot)}
+                  aria-label={`Zoom screenshot: ${shot.title}`}
+                >
+                  <div className="shot-frame">
+                    <img src={shot.src} alt={shot.alt} loading="lazy" />
+                    <span className="shot-zoom" aria-hidden="true">
+                      <Maximize2 size={14} />
+                    </span>
+                  </div>
+                  <div className="shot-meta">
+                    <div className="shot-label">{shot.title}</div>
+                    <p className="muted">{shot.caption}</p>
+                  </div>
+                </motion.button>
               ))}
             </motion.div>
           </div>
@@ -688,6 +842,46 @@ export function App() {
           </div>
         </div>
       </footer>
+
+      <WebForgePet />
+
+      <AnimatePresence>
+        {activeShot && (
+          <motion.div
+            className="lightbox"
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeShot.title}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setActiveShot(null)}
+          >
+            <motion.div
+              className="lightbox-inner"
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="lightbox-close"
+                aria-label="Close screenshot preview"
+                onClick={() => setActiveShot(null)}
+              >
+                <X size={18} />
+              </button>
+              <img src={activeShot.src} alt={activeShot.alt} />
+              <div className="lightbox-caption">
+                <strong>{activeShot.title}</strong>
+                <span>{activeShot.caption}</span>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </MotionConfig>
   );
 }
